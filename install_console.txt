@@ -1,0 +1,19 @@
+AXI installer 2.6.17 | folder /Users/zhoujing/WorkBuddy/2026-12-06-15-57-48/axi_v2617
+python: /Users/zhoujing/.local/share/uv/python/cpython-3.11-macos-aarch64-none/bin/interp311
+AXI doctor — 只做检查，不修改任何东西
+platform : darwin | 64bit: True
+folder   : /Users/zhoujing/WorkBuddy/2026-12-06-15-57-48/axi_v2617
+python311: /Users/zhoujing/.local/share/uv/python/cpython-3.11-macos-aarch64-none/bin/interp311
+ollama   : /Users/zhoujing/WorkBuddy/2026-12-06-15-57-48/ollama/ollama
+  service : listening
+  models  : qwen2.5:0.5b
+disk free: 171.8 GB
+writable : True
+network  : github=True ollama=True | speech packs on disk=3
+DOCTOR: OK
+[STEP 2/4] starting launcher (venv + dependencies + models); log -> install_log.txt
+[STEP 3/4] waiting for first heartbeat (up to 3600s)
+[wait] 0s  no log yet
+[STEP 4/4] pet is running; MCP probe: 3/3 tools
+RESULT: OK
+next: open the 連動 wizard in the tray menu and pick your Agent

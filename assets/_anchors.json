@@ -1,0 +1,30 @@
+{
+  "hands": {
+    "left": {
+      "wrist_x": 0.4983,
+      "top": 0.0,
+      "bottom": 0.9825,
+      "width": 244,
+      "height": 114
+    },
+    "right": {
+      "wrist_x": 0.4897,
+      "top": 0.0,
+      "bottom": 0.9821,
+      "width": 237,
+      "height": 112
+    }
+  },
+  "body": {
+    "widest_y": 0.4121,
+    "shoulder_left": 0.1921,
+    "shoulder_right": 0.7154,
+    "low_y": 0.7354,
+    "hip_right": 0.6813,
+    "L": 150,
+    "R": 654,
+    "W": 886,
+    "H": 1058
+  },
+  "note": "自动测量，勿手改；改了素材图重跑 _measure_assets.py"
+}

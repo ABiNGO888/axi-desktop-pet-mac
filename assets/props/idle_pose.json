@@ -1,0 +1,32 @@
+{
+  "left": {
+    "file": "assets/props/idle_pose_left.png",
+    "root": [
+      62,
+      14
+    ],
+    "size": [
+      183,
+      199
+    ]
+  },
+  "right": {
+    "file": "assets/props/idle_pose_right.png",
+    "root": [
+      156,
+      17
+    ],
+    "size": [
+      193,
+      202
+    ]
+  },
+  "right_tongue": {
+    "file": "assets/props/idle_pose_right_tongue.png",
+    "root": null,
+    "size": [
+      101,
+      87
+    ]
+  }
+}

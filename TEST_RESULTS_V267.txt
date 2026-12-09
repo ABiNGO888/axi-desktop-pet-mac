@@ -1,0 +1,163 @@
+阿蜥 V2.6.7 测试记录
+18 个测试脚本全部退出码 0；其中 unittest 共 42 个测试用例，另有独立动画/素材断言脚本。
+V2.6.6 中 assets/reference 151 个文件逐字节一致。Python 源码 compileall 通过。
+测试环境为 Linux 容器、Python 3.13.5，使用模拟麦克风/模型/网络及离线素材；Windows/macOS 的 Python 3.11 实机环境、真实声音、收音、GUI 和联网尚未验收。
+公共搜索的实际连线尝试未返回结果（SearchUnavailable）；不能证明 DuckDuckGo/Bing 在用户设备可用。已新增 test_web_connection.py 供实机诊断。音色测试仅验证约 2 半音、音量上限及播放时钟，不代表已试听或复现旧声音。
+
+0 _test_caption_animation.py
+0 _test_idle_animation.py
+0 _test_elbow_zzz.py
+0 _test_animation_rig.py
+0 _test_local_ai.py
+0 _test_local_wake.py
+0 _test_pet_interaction.py
+0 _test_rest_pose.py
+0 _test_sign_caption.py
+0 _test_tongue_contacts.py
+0 _test_v262_fix.py
+0 _test_sign_animation.py
+0 _test_user_arms.py
+0 _test_v265.py
+0 _test_v266.py
+0 _test_v263.py
+0 _test_v264.py
+0 _test_v267.py
+
+
+--- _test_animation_rig.py.log ---
+PASS torso: 9 poses, seated region identical, head anchor follows neck
+PASS arms: 6 chains, continuous texture, independent finger influences, wrist region fixed
+PASS tail: fixed root, equal bone lengths, both sides, smooth direction sweep
+PASS tongue: 4 extension lengths, continuous texture, no alpha fringes
+Offline torso + 2 arms mean: 26.00 ms (not real FPS)
+
+--- _test_caption_animation.py.log ---
+PASS: partial/delta/final sentence queue, deduplication, 390 non-overlap placements, no-space fallback
+
+--- _test_elbow_zzz.py.log ---
+PASS: 180 typing elbow/key poses, min outward bulge 5.44px, max numeric contact error 0.000px
+PASS: 4 actual-texture bent arm poses, shared shoulder/wrist and neutral continuity
+PASS: 1836 compact head-side Z glyph positions, 4 scales; GUI glyph appearance untested
+
+--- _test_idle_animation.py.log ---
+PASS: four random idle modes, both gaze sweeps, curious pose envelope, fixed body-relative shoulder, activity/sign cancellation and feature fallback.
+PASS: extracted left/right reference arms and right mouth tongue wired to original body/head anchors.
+
+--- _test_local_ai.py.log ---
+test_config_defaults (__main__.LocalTests.test_config_defaults) ... ok
+test_greeting (__main__.LocalTests.test_greeting) ... ok
+test_local_chat (__main__.LocalTests.test_local_chat) ... ok
+test_loopback (__main__.LocalTests.test_loopback) ... ok
+test_model_missing_fallback (__main__.LocalTests.test_model_missing_fallback) ... ok
+test_quick_no_llm (__main__.LocalTests.test_quick_no_llm) ... ok
+test_readiness (__main__.LocalTests.test_readiness) ... ok
+test_setup_download_skipped (__main__.LocalTests.test_setup_download_skipped) ... 模型已就绪：sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17
+ok
+test_voice_turns (__main__.LocalTests.test_voice_turns) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.028s
+
+OK
+
+--- _test_local_wake.py.log ---
+PASS local wake dispatch, 3-second edge, double phrase, disabled/busy, sign interrupted without acknowledgement, retry recovery, model file validation and missing-model fallback (mock)
+
+--- _test_pet_interaction.py.log ---
+PASS: single keyboard click, repeat prevention, fast double-click, 3-second deadline, expiry, drag, sign/voice exclusion, mock voice start/cancel/error cleanup.
+
+--- _test_rest_pose.py.log ---
+PASS default folded-hands rest, typing/mouse/sign exclusion, separate curious tongue, sleep fallback
+
+--- _test_sign_animation.py.log ---
+PASS: 37 RGBA frames, 7-second hold, reverse playback, source QR pixels, normal tail retained, right arm handoff and trigger guard.
+
+--- _test_sign_caption.py.log ---
+PASS: local sign caption, entire seven-second hold, no caption during rise/fall, common trigger path
+
+--- _test_tongue_contacts.py.log ---
+PASS: 36 synthetic tongue poses, both contact targets, connected full extension
+
+--- _test_user_arms.py.log ---
+PASS controller: idle lap, independent keys, both hands, release while mouse active
+PASS actual texture: 30 skinned combinations, fixed body shoulder / wrist, 4 independent digit influences
+PASS short tap queue and all mapped key contact solver targets
+
+--- _test_v262_fix.py.log ---
+test_launch_setup_failure_does_not_start_main (__main__.FixTests.test_launch_setup_failure_does_not_start_main) ... 阿蜥 V2.6.7 | LOCAL AI ONLY | WAKE AND DAILY LOOKUP
+启动目录 / Folder: /tmp/tmp50d0r4iv
+本地 AI 安装未完成，暂不打开桌宠。请查看上方错误，修复后重新启动。
+ok
+test_local_only (__main__.FixTests.test_local_only) ... ok
+test_question_only (__main__.FixTests.test_question_only) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.053s
+
+OK
+
+--- _test_v263.py.log ---
+test_fast (__main__.Tests.test_fast) ... ok
+test_hold (__main__.Tests.test_hold) ... ok
+test_mailbox (__main__.Tests.test_mailbox) ... ok
+test_model_reuse (__main__.Tests.test_model_reuse) ... 复用附近旧版已安装模型：sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17
+ok
+test_original_alpha (__main__.Tests.test_original_alpha) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 1.202s
+
+OK
+
+--- _test_v264.py.log ---
+test_assets_unchanged (__main__.Fix.test_assets_unchanged) ... ok
+test_audio_clock (__main__.Fix.test_audio_clock) ... ok
+test_caption_and_mouth (__main__.Fix.test_caption_and_mouth) ... ok
+test_exact_segment_and_audio_output (__main__.Fix.test_exact_segment_and_audio_output) ... ok
+test_follow_defaults_and_model (__main__.Fix.test_follow_defaults_and_model) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.930s
+
+OK
+
+--- _test_v265.py.log ---
+test_clock_no_network_or_llm (__main__.Tests.test_clock_no_network_or_llm) ... ok
+test_names (__main__.Tests.test_names) ... ok
+test_news_search (__main__.Tests.test_news_search) ... ok
+test_offline_and_optout (__main__.Tests.test_offline_and_optout) ... ok
+test_sequence (__main__.Tests.test_sequence) ... ok
+test_weather_data (__main__.Tests.test_weather_data) ... ok
+test_weather_followup (__main__.Tests.test_weather_followup) ... ok
+test_worker_double_fallback (__main__.Tests.test_worker_double_fallback) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.010s
+
+OK
+
+--- _test_v266.py.log ---
+test_gui_handoff (__main__.Tests.test_gui_handoff) ... ok
+test_homophones (__main__.Tests.test_homophones) ... ok
+test_interval_and_no_double_count (__main__.Tests.test_interval_and_no_double_count) ... ok
+test_mock_microphone_paths (__main__.Tests.test_mock_microphone_paths) ... ok
+test_variants (__main__.Tests.test_variants) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.065s
+
+OK
+
+--- _test_v267.py.log ---
+test_dsp (__main__.V267.test_dsp) ... ok
+test_explicit_fresh_no_llm (__main__.V267.test_explicit_fresh_no_llm) ... ok
+test_language (__main__.V267.test_language) ... ok
+test_llm_language (__main__.V267.test_llm_language) ... ok
+test_refusal_routes_to_web_and_failure (__main__.V267.test_refusal_routes_to_web_and_failure) ... ok
+test_voice_input_poll_independent (__main__.V267.test_voice_input_poll_independent) ... ok
+test_web_provider_fallback (__main__.V267.test_web_provider_fallback) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.667s
+
+OK

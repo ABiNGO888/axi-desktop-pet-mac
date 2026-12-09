@@ -1,0 +1,70 @@
+V2.6.5 regression report — current run (Linux, simulated audio/network; no real models or Windows/macOS UI)
+PASS Python compilation
+--- _test_v265.py ---
+test_clock_no_network_or_llm (__main__.Tests.test_clock_no_network_or_llm) ... ok
+test_names (__main__.Tests.test_names) ... ok
+test_news_search (__main__.Tests.test_news_search) ... ok
+test_offline_and_optout (__main__.Tests.test_offline_and_optout) ... ok
+test_sequence (__main__.Tests.test_sequence) ... ok
+test_weather_data (__main__.Tests.test_weather_data) ... ok
+test_weather_followup (__main__.Tests.test_weather_followup) ... ok
+test_worker_double_fallback (__main__.Tests.test_worker_double_fallback) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.007s
+
+OK
+--- _test_local_wake.py ---
+PASS local wake dispatch, 3-second edge, double phrase, disabled/busy, sign deferred, retry recovery, model file validation and missing-model fallback (mock)
+--- _test_local_ai.py ---
+test_config_defaults (__main__.LocalTests.test_config_defaults) ... ok
+test_greeting (__main__.LocalTests.test_greeting) ... ok
+test_local_chat (__main__.LocalTests.test_local_chat) ... ok
+test_loopback (__main__.LocalTests.test_loopback) ... ok
+test_model_missing_fallback (__main__.LocalTests.test_model_missing_fallback) ... ok
+test_quick_no_llm (__main__.LocalTests.test_quick_no_llm) ... ok
+test_readiness (__main__.LocalTests.test_readiness) ... ok
+test_setup_download_skipped (__main__.LocalTests.test_setup_download_skipped) ... 模型已就绪：sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17
+ok
+test_voice_turns (__main__.LocalTests.test_voice_turns) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.008s
+
+OK
+--- _test_v264.py ---
+test_assets_unchanged (__main__.Fix.test_assets_unchanged) ... ok
+test_audio_clock (__main__.Fix.test_audio_clock) ... ok
+test_caption_and_mouth (__main__.Fix.test_caption_and_mouth) ... ok
+test_exact_segment_and_audio_output (__main__.Fix.test_exact_segment_and_audio_output) ... ok
+test_follow_defaults_and_model (__main__.Fix.test_follow_defaults_and_model) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.722s
+
+OK
+--- _test_v263.py ---
+test_fast (__main__.Tests.test_fast) ... ok
+test_hold (__main__.Tests.test_hold) ... ok
+test_mailbox (__main__.Tests.test_mailbox) ... ok
+test_model_reuse (__main__.Tests.test_model_reuse) ... 复用附近旧版已安装模型：sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17
+ok
+test_original_alpha (__main__.Tests.test_original_alpha) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.887s
+
+OK
+--- _test_v262_fix.py ---
+test_launch_setup_failure_does_not_start_main (__main__.FixTests.test_launch_setup_failure_does_not_start_main) ... 阿蜥 V2.6.5 | LOCAL AI ONLY | WAKE AND DAILY LOOKUP
+启动目录 / Folder: /tmp/tmp916sn08r
+本地 AI 安装未完成，暂不打开桌宠。请查看上方错误，修复后重新启动。
+ok
+test_local_only (__main__.FixTests.test_local_only) ... ok
+test_question_only (__main__.FixTests.test_question_only) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.043s
+
+OK
+PASS 143 original assets byte-for-byte unchanged.

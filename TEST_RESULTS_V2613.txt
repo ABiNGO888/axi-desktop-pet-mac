@@ -1,0 +1,135 @@
+V2.6.13 regression. Actual external clients, native OS windows, audio and Qt board rendering not tested. PySide6 unavailable. Test subprocesses simulate MCP clients; rendering receipt tested as pure logic + source wiring.
+
+=== _test_v2613.py ===
+test_configuration_and_bounds (__main__.Tests.test_configuration_and_bounds) ... ok
+test_custom_name (__main__.Tests.test_custom_name) ... ok
+test_expiry_retry_and_local_test (__main__.Tests.test_expiry_retry_and_local_test) ... ok
+test_render_wiring (__main__.Tests.test_render_wiring) ... ok
+test_separate_names_and_render_receipts (__main__.Tests.test_separate_names_and_render_receipts) ... ok
+test_wrong_agent_token_and_path (__main__.Tests.test_wrong_agent_token_and_path) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 14.158s
+
+OK
+
+EXIT 0
+
+=== _test_v2612.py ===
+test_codex_repair (__main__.Test.test_codex_repair) ... ok
+test_delete_state_geometry (__main__.Test.test_delete_state_geometry) ... ok
+test_dynamic_merge_preserves_and_repairs (__main__.Test.test_dynamic_merge_preserves_and_repairs) ... ok
+test_first_run_and_menu_wiring (__main__.Test.test_first_run_and_menu_wiring) ... ok
+test_mcp_delete_no_data (__main__.Test.test_mcp_delete_no_data) ... ok
+test_rule_and_codebuddy_priority (__main__.Test.test_rule_and_codebuddy_priority) ... ok
+test_shift (__main__.Test.test_shift) ... ok
+test_workbuddy_manual_no_write (__main__.Test.test_workbuddy_manual_no_write) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 1.525s
+
+OK
+
+EXIT 0
+
+=== _test_v2611.py ===
+test_desktop_heartbeat (__main__.Tests.test_desktop_heartbeat) ... ok
+test_hook_ignores_non_task (__main__.Tests.test_hook_ignores_non_task) ... ok
+test_long_board_bounds (__main__.Tests.test_long_board_bounds) ... ok
+test_moved_installation_and_receipts (__main__.Tests.test_moved_installation_and_receipts) ... ok
+test_named_board_and_voice (__main__.Tests.test_named_board_and_voice) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 1.465s
+
+OK
+
+EXIT 0
+
+=== _test_v269.py ===
+test_json_paths (__main__.GuideTests.test_json_paths) ... ok
+test_local_probe_and_script (__main__.GuideTests.test_local_probe_and_script) ... ok
+test_optional_qt_dialog (__main__.GuideTests.test_optional_qt_dialog) ... skipped 'PySide6 unavailable; dialog display not tested'
+test_shell_commands (__main__.GuideTests.test_shell_commands) ... ok
+test_ui_entry_and_prompts (__main__.GuideTests.test_ui_entry_and_prompts) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 1.318s
+
+OK (skipped=1)
+
+EXIT 0
+
+=== _test_v268.py ===
+test_board_fit_and_geometry (__main__.Tests.test_board_fit_and_geometry) ... ok
+test_gui_queue_ack_and_timeout (__main__.Tests.test_gui_queue_ack_and_timeout) ... ok
+test_mcp_subprocess (__main__.Tests.test_mcp_subprocess) ... ok
+test_menu_and_core (__main__.Tests.test_menu_and_core) ... ok
+test_queue_and_status (__main__.Tests.test_queue_and_status) ... ok
+test_real_qt_render (__main__.Tests.test_real_qt_render) ... skipped 'PySide6 not installed; actual Qt render not tested'
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.766s
+
+OK (skipped=1)
+
+EXIT 0
+
+=== _test_v2610.py ===
+test_folded_pose_no_fade (__main__.Tests.test_folded_pose_no_fade) ... ok
+test_guide (__main__.Tests.test_guide) ... ok
+test_hand_state (__main__.Tests.test_hand_state) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.052s
+
+OK
+
+EXIT 0
+
+=== _test_v266.py ===
+test_gui_handoff (__main__.Tests.test_gui_handoff) ... ok
+test_homophones (__main__.Tests.test_homophones) ... ok
+test_interval_and_no_double_count (__main__.Tests.test_interval_and_no_double_count) ... ok
+test_mock_microphone_paths (__main__.Tests.test_mock_microphone_paths) ... ok
+test_variants (__main__.Tests.test_variants) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.049s
+
+OK
+
+EXIT 0
+
+=== _test_v267.py ===
+test_dsp (__main__.V267.test_dsp) ... ok
+test_explicit_fresh_no_llm (__main__.V267.test_explicit_fresh_no_llm) ... ok
+test_language (__main__.V267.test_language) ... ok
+test_llm_language (__main__.V267.test_llm_language) ... ok
+test_refusal_routes_to_web_and_failure (__main__.V267.test_refusal_routes_to_web_and_failure) ... ok
+test_voice_input_poll_independent (__main__.V267.test_voice_input_poll_independent) ... ok
+test_web_provider_fallback (__main__.V267.test_web_provider_fallback) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.619s
+
+OK
+
+EXIT 0
+
+=== _test_tongue_contacts.py ===
+PASS: 36 synthetic tongue poses, both contact targets, connected full extension
+PASS: 27 screenshot-like pose/scale combinations; shaft cross-sections stay centred
+
+EXIT 0
+
+=== _test_sign_animation.py ===
+PASS: 37 RGBA frames, 7-second hold, reverse playback, source QR pixels, normal tail retained, right arm handoff and trigger guard.
+
+EXIT 0
+
+=== _test_idle_animation.py ===
+PASS: four random idle modes, both gaze sweeps, curious pose envelope, fixed body-relative shoulder, activity/sign cancellation and feature fallback.
+PASS: extracted left/right reference arms and right mouth tongue wired to original body/head anchors.
+
+EXIT 0

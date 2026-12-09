@@ -1,0 +1,6 @@
+V2.6.10 verification
+_test_v2610.py: 3 passed (guide content, mocked contact/hand state, direct folded pose assignment).
+_test_v269.py: 4 passed, 1 skipped (Qt missing).
+_test_v268.py: 5 passed, 1 skipped (Qt missing).
+_test_tongue_contacts.py: 36 synthetic and 27 screenshot-like combinations passed.
+No actual Windows/macOS GUI, audio or external Agent session tested. Hand test uses mocked contact solver; visual appearance requires desktop verification. Existing 700 ms typing detection retained; no additional pose transition. Persistent Agent rules are not guaranteed hooks.

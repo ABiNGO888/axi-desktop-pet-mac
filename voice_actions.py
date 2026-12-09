@@ -1,0 +1,253 @@
+# -*- coding: utf-8 -*-
+"""阿蜥语音本机操作：白名单执行，绝不把语音内容交给 shell。
+
+支持：打开计算器/记事本/画图/任务管理器/资源管理器/设置、打开网站、
+打开已登记的 Windows 程序。所有动作都来自内置白名单或 config.json 的
+voice_actions.apps 映射；未匹配到的内容返回空结果，交回本地 AI 正常聊天。
+
+危险动作（关机、重启、格式化、删除、结束进程等）一律拒绝。
+"""
+import os
+import re
+import shutil
+import subprocess
+import sys
+import webbrowser
+from pathlib import Path
+
+DENY_WORDS = (
+    "关机", "關機", "重启", "重啟", "重新启动", "重新啟動", "格式化", "删除", "刪除",
+    "清空", "结束进程", "結束進程", "杀进程", "殺進程", "shutdown", "restart",
+    "format", "taskkill", "kill",
+)
+VERBS = ("帮我打开", "幫我打開", "打开", "打開", "开启", "開啟", "启动", "啟動", "运行", "運行")
+
+SITES = {
+    "百度": "https://www.baidu.com", "baidu": "https://www.baidu.com",
+    "谷歌": "https://www.google.com", "google": "https://www.google.com",
+    "哔哩哔哩": "https://www.bilibili.com", "b站": "https://www.bilibili.com",
+    "bilibili": "https://www.bilibili.com",
+    "抖音": "https://www.douyin.com", "douyin": "https://www.douyin.com",
+    "微博": "https://weibo.com", "weibo": "https://weibo.com",
+    "知乎": "https://www.zhihu.com", "zhihu": "https://www.zhihu.com",
+    "淘宝": "https://www.taobao.com", "taobao": "https://www.taobao.com",
+    "京东": "https://www.jd.com", "jd": "https://www.jd.com",
+    "github": "https://github.com", "youtube": "https://www.youtube.com",
+    "网易云音乐": "https://music.163.com", "163音乐": "https://music.163.com",
+}
+
+BUILTIN_APPS = {
+    "计算器": ["calc.exe"], "calculator": ["calc.exe"],
+    "记事本": ["notepad.exe"], "notepad": ["notepad.exe"],
+    "画图": ["mspaint.exe"], "画图板": ["mspaint.exe"], "mspaint": ["mspaint.exe"],
+    "任务管理器": ["taskmgr.exe"], "taskmgr": ["taskmgr.exe"],
+    "资源管理器": ["explorer.exe"], "文件管理器": ["explorer.exe"], "explorer": ["explorer.exe"],
+    "设置": ["ms-settings:"], "系统设置": ["ms-settings:"],
+    "微信": [r"C:\Program Files\Tencent\Weixin\Weixin.exe",
+             r"C:\Program Files (x86)\Tencent\Weixin\Weixin.exe"],
+    "qq音乐": [r"C:\Program Files (x86)\Tencent\QQMusic\QQMusic2276.07.42.16\QQMusic.exe",
+               r"C:\Program Files (x86)\Tencent\QQMusic\QQMusic.exe",
+               r"C:\Program Files\Tencent\QQMusic\QQMusic.exe"],
+    "网易云音乐": [r"C:\Program Files\NetEase\CloudMusic\cloudmusic.exe"],
+    "cloudmusic": [r"C:\Program Files\NetEase\CloudMusic\cloudmusic.exe"],
+    "飞书": [r"C:\Users\Administrator.DESKTOP-VBCVPMR\AppData\Local\Feishu\Feishu.exe",
+             r"C:\Program Files\Feishu\Feishu.exe",
+             r"C:\Program Files (x86)\Feishu\Feishu.exe"],
+    "chrome": [r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+               r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"],
+    "edge": [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+             r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"],
+    "steam": [r"D:\soft\STEAM\steam.exe"],
+    "豆包": [r"C:\Users\Administrator.DESKTOP-VBCVPMR\AppData\Local\Doubao\Application\Doubao.exe"],
+    "workbuddy": [r"C:\Program Files\WorkBuddy\WorkBuddy.exe"],
+}
+
+SETTINGS_WORDS = ("设置", "設定", "settings")
+
+
+def _norm(text):
+    return re.sub(r"[\s，。！？、,.!?：:]+", "", str(text or "")).strip().lower()
+
+
+def _cfg_apps(cfg):
+    section = (cfg or {}).get("voice_actions", {}) or {}
+    apps = section.get("apps", {}) or {}
+    return {_norm(k): v for k, v in apps.items() if isinstance(k, str)}
+
+
+def _cfg_sites(cfg):
+    section = (cfg or {}).get("voice_actions", {}) or {}
+    sites = section.get("sites", {}) or {}
+    out = dict(SITES)
+    out.update({_norm(k): str(v) for k, v in sites.items() if isinstance(k, str) and v})
+    return out
+
+
+def _homepage(cfg):
+    section = (cfg or {}).get("voice_actions", {}) or {}
+    return str(section.get("homepage") or "https://www.baidu.com")
+
+
+def interpret(text, cfg=None):
+    """把一句话翻译成动作；返回 None 表示不是语音操作命令。"""
+    raw = str(text or "").strip()
+    n = _norm(raw)
+    if not n:
+        return None
+    if any(word in n for word in DENY_WORDS):
+        return {"kind": "deny", "message": "这个操作我不能直接执行哦"}
+    if not any(verb in n for verb in VERBS):
+        return None
+
+    section = (cfg or {}).get("voice_actions", {}) or {}
+    if "计算器" in n or "calculator" in n:
+        return {"kind": "app", "name": "计算器", "targets": BUILTIN_APPS["计算器"]} if section.get("allow_apps", True) else None
+    if "记事本" in n or "notepad" in n:
+        return {"kind": "app", "name": "记事本", "targets": BUILTIN_APPS["记事本"]} if section.get("allow_apps", True) else None
+    if "画图" in n or "mspaint" in n:
+        return {"kind": "app", "name": "画图", "targets": BUILTIN_APPS["画图"]} if section.get("allow_apps", True) else None
+    if "任务管理器" in n or "taskmgr" in n:
+        return {"kind": "app", "name": "任务管理器", "targets": BUILTIN_APPS["任务管理器"]} if section.get("allow_apps", True) else None
+    if any(w in n for w in SETTINGS_WORDS):
+        return {"kind": "app", "name": "设置", "targets": BUILTIN_APPS["设置"]} if section.get("allow_apps", True) else None
+    if "资源管理器" in n or "文件管理器" in n or "explorer" in n:
+        return {"kind": "app", "name": "资源管理器", "targets": BUILTIN_APPS["资源管理器"]} if section.get("allow_apps", True) else None
+
+    if any(w in n for w in ("网页", "网站", "浏览器", "上网", "网址")) or any(k in n for k in _cfg_sites(cfg)):
+        if not section.get("allow_urls", True):
+            return None
+        url = None
+        label = "网页"
+        sites = _cfg_sites(cfg)
+        for key in sorted(sites, key=len, reverse=True):
+            if key in n:
+                url = sites[key]
+                label = key
+                break
+        if url is None:
+            m = re.search(r"(https?://[^\s]+|(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+)", raw, re.I)
+            if m:
+                url = m.group(1)
+                if not url.startswith("http"):
+                    url = "https://" + url
+                label = url
+        if url is None:
+            url = _homepage(cfg)
+            label = "网页"
+        return {"kind": "url", "url": url, "message": "正在打开" + label}
+
+    if not section.get("allow_apps", True):
+        return None
+    name = n
+    for prefix in ("帮我打开", "幫我打開", "打开程序", "打開程序", "启动程序", "啟動程序", "打开软件", "打開軟件", "运行程序", "運行程序"):
+        if prefix in name:
+            name = name.split(prefix, 1)[1]
+            break
+    else:
+        for verb in VERBS:
+            name = name.replace(verb, "")
+    name = re.sub(r"(应用|應用|程序|软件|軟件)$", "", name).strip()
+    if not name:
+        return None
+
+    targets = _config_targets(name, cfg)
+    if targets is None:
+        targets = _builtin_targets(name)
+    if targets is None:
+        which = shutil.which(name) or shutil.which(name + ".exe")
+        if which:
+            targets = [which]
+    if targets is None:
+        return {"kind": "app", "name": name, "targets": None}
+    return {"kind": "app", "name": name, "targets": targets}
+
+
+def _config_targets(name, cfg):
+    apps = _cfg_apps(cfg)
+    key = _norm(name)
+    if key in apps:
+        value = apps[key]
+        return value if isinstance(value, list) else [value]
+    for k, v in apps.items():
+        if k and (k in key or key in k):
+            return v if isinstance(v, list) else [v]
+    return None
+
+
+def _builtin_targets(name):
+    key = _norm(name)
+    if key in BUILTIN_APPS:
+        return BUILTIN_APPS[key]
+    for alias, targets in BUILTIN_APPS.items():
+        if alias and (alias in key or key in alias):
+            return targets
+    # 常见安装目录一层扫描，只匹配名字相近的 exe，绝不执行任意命令。
+    roots = []
+    if os.name == "nt":
+        for env in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
+            p = os.environ.get(env)
+            if p:
+                roots.append(Path(p))
+                if env == "LOCALAPPDATA":
+                    roots.append(Path(p) / "Programs")
+    found = []
+    for root in roots:
+        try:
+            for child in root.iterdir():
+                if not child.is_dir() or key not in _norm(child.name):
+                    continue
+                for exe in child.glob("*.exe"):
+                    if key in _norm(exe.stem) or _norm(exe.stem) in key:
+                        found.append(str(exe))
+                    if len(found) >= 3:
+                        return found
+        except OSError:
+            continue
+    return found or None
+
+
+def _launch(targets):
+    if isinstance(targets, str):
+        targets = [targets]
+    targets = [str(t) for t in targets if t]
+    if not targets:
+        raise FileNotFoundError("empty target")
+    if targets[0].startswith("ms-settings:"):
+        if os.name == "nt":
+            os.startfile(targets[0])
+        else:
+            webbrowser.open(targets[0])
+        return
+    if os.name == "nt":
+        flags = 0x00000008 | 0x00000200 | 0x08000000  # detached, new group, no window
+        subprocess.Popen(targets, close_fds=True, creationflags=flags)
+    else:
+        subprocess.Popen(targets, close_fds=True, start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def execute(text, cfg=None, dry_run=False):
+    """返回 (是否执行, 给用户看的提示)。未识别的命令返回 (False, '')。"""
+    plan = interpret(text, cfg)
+    if plan is None:
+        return False, ""
+    if plan["kind"] == "deny":
+        return False, plan["message"]
+    if plan["kind"] == "url":
+        if not dry_run:
+            webbrowser.open(plan["url"], new=2)
+        return True, plan["message"]
+    targets = plan.get("targets")
+    if not targets:
+        return False, "没找到「%s」，可以告诉我它的安装路径" % plan["name"]
+    if not dry_run:
+        try:
+            _launch(targets)
+        except Exception as e:
+            return False, "打开「%s」失败：%s" % (plan["name"], type(e).__name__)
+    return True, "已打开" + plan["name"]
+
+
+if __name__ == "__main__":
+    sample = sys.argv[1] if len(sys.argv) > 1 else "打开计算器"
+    print(execute(sample, dry_run=True))

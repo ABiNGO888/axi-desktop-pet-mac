@@ -1,0 +1,10 @@
+阿蜥 V2.6.17 | LOCAL AI + WEB + AGENT | WAKE / WEB / AGENT NOTIFICATIONS
+启动目录 / Folder: /Users/zhoujing/WorkBuddy/2026-12-06-15-57-48/axi_v2617
+模型已就绪：sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01
+模型已就绪：sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17
+模型已就绪：vits-melo-tts-zh_en
+本地模型文件已准备。之后可断网运行。
+阿蜥 V2.6.17 · 本地 AI
+运行目录：/Users/zhoujing/WorkBuddy/2026-12-06-15-57-48/axi_v2617
+This process is not trusted! Input event monitoring will not be possible until it is added to accessibility clients.
+This process is not trusted! Input event monitoring will not be possible until it is added to accessibility clients.

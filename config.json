@@ -1,0 +1,915 @@
+{
+  "scale": 1.0,
+  "display_size": 248,
+  "initial_position": "bottom-right",
+  "always_on_top": true,
+  "assets_dir": "assets",
+  "color_dir": "assets/color",
+  "processed_dir": "assets/processed",
+  "default_state": "idle",
+  "auto_follow": true,
+  "active_timeout": 1.5,
+  "poll_interval": 33,
+  "white_threshold": 232,
+  "color_correct": false,
+  "debug": false,
+  "follow": {
+    "enabled": false,
+    "offset_x": -100,
+    "offset_y": 40,
+    "ease": 0.12,
+    "only_in_state": [
+      "mouse"
+    ]
+  },
+  "props": {
+    "keyboard": {
+      "file": "assets/props/keyboard_km.png",
+      "show_in_state": [
+        "idle",
+        "type",
+        "mouse"
+      ],
+      "x": 0.5,
+      "y": 0.912,
+      "scale_h": 0.102,
+      "keys": {
+        "x0": 0.04,
+        "x1": 0.95,
+        "rows": [
+          0.32,
+          0.49,
+          0.64,
+          0.79,
+          0.92
+        ],
+        "offsets": [
+          0.0,
+          0.02,
+          0.03,
+          0.04,
+          0.1
+        ],
+        "cols": 12,
+        "space_y": 0.92
+      },
+      "scale_w": 0.56,
+      "flip_v": false,
+      "facing_character": true,
+      "key_centers": {
+        "ControlRight": [
+          0.10152284263959391,
+          0.07
+        ],
+        "MetaRight": [
+          0.15228426395939088,
+          0.07
+        ],
+        "AltRight": [
+          0.20812182741116753,
+          0.07
+        ],
+        "Space": [
+          0.5583756345177665,
+          0.07
+        ],
+        "AltLeft": [
+          0.7614213197969543,
+          0.07
+        ],
+        "MetaLeft": [
+          0.8274111675126904,
+          0.07
+        ],
+        "ControlLeft": [
+          0.8984771573604061,
+          0.07
+        ],
+        "ShiftRight": [
+          0.14213197969543148,
+          0.205
+        ],
+        "Slash": [
+          0.24974619289340103,
+          0.205
+        ],
+        "Period": [
+          0.3116751269035533,
+          0.205
+        ],
+        "Comma": [
+          0.37055837563451777,
+          0.205
+        ],
+        "KeyM": [
+          0.4294416243654822,
+          0.205
+        ],
+        "KeyN": [
+          0.4883248730964467,
+          0.205
+        ],
+        "KeyB": [
+          0.5472081218274112,
+          0.205
+        ],
+        "KeyV": [
+          0.6071065989847716,
+          0.205
+        ],
+        "KeyC": [
+          0.665989847715736,
+          0.205
+        ],
+        "KeyX": [
+          0.7248730964467005,
+          0.205
+        ],
+        "KeyZ": [
+          0.7847715736040609,
+          0.205
+        ],
+        "ShiftLeft": [
+          0.8802030456852792,
+          0.205
+        ],
+        "Enter": [
+          0.11776649746192894,
+          0.35
+        ],
+        "Quote": [
+          0.20812182741116753,
+          0.35
+        ],
+        "Semicolon": [
+          0.27106598984771574,
+          0.35
+        ],
+        "KeyL": [
+          0.332994923857868,
+          0.35
+        ],
+        "KeyK": [
+          0.39390862944162436,
+          0.35
+        ],
+        "KeyJ": [
+          0.4558375634517767,
+          0.35
+        ],
+        "KeyH": [
+          0.515736040609137,
+          0.35
+        ],
+        "KeyG": [
+          0.5776649746192893,
+          0.35
+        ],
+        "KeyF": [
+          0.6385786802030456,
+          0.35
+        ],
+        "KeyD": [
+          0.700507614213198,
+          0.35
+        ],
+        "KeyS": [
+          0.7593908629441625,
+          0.35
+        ],
+        "KeyA": [
+          0.8203045685279188,
+          0.35
+        ],
+        "CapsLock": [
+          0.8923857868020305,
+          0.35
+        ],
+        "Backslash": [
+          0.09137055837563451,
+          0.485
+        ],
+        "BracketRight": [
+          0.16852791878172588,
+          0.485
+        ],
+        "BracketLeft": [
+          0.2365482233502538,
+          0.485
+        ],
+        "KeyP": [
+          0.300507614213198,
+          0.485
+        ],
+        "KeyO": [
+          0.366497461928934,
+          0.485
+        ],
+        "KeyI": [
+          0.43147208121827413,
+          0.485
+        ],
+        "KeyU": [
+          0.49441624365482234,
+          0.485
+        ],
+        "KeyY": [
+          0.5593908629441624,
+          0.485
+        ],
+        "KeyT": [
+          0.6233502538071066,
+          0.485
+        ],
+        "KeyR": [
+          0.6862944162436548,
+          0.485
+        ],
+        "KeyE": [
+          0.749238578680203,
+          0.485
+        ],
+        "KeyW": [
+          0.8142131979695432,
+          0.485
+        ],
+        "KeyQ": [
+          0.8710659898477158,
+          0.485
+        ],
+        "Tab": [
+          0.9299492385786802,
+          0.485
+        ],
+        "Backspace": [
+          0.09137055837563451,
+          0.65
+        ],
+        "Equal": [
+          0.18071065989847715,
+          0.65
+        ],
+        "Minus": [
+          0.24263959390862944,
+          0.65
+        ],
+        "Digit0": [
+          0.3065989847715736,
+          0.65
+        ],
+        "Digit9": [
+          0.37055837563451777,
+          0.65
+        ],
+        "Digit8": [
+          0.433502538071066,
+          0.65
+        ],
+        "Digit7": [
+          0.49949238578680205,
+          0.65
+        ],
+        "Digit6": [
+          0.5634517766497462,
+          0.65
+        ],
+        "Digit5": [
+          0.6263959390862944,
+          0.65
+        ],
+        "Digit4": [
+          0.6913705583756345,
+          0.65
+        ],
+        "Digit3": [
+          0.7532994923857868,
+          0.65
+        ],
+        "Digit2": [
+          0.817258883248731,
+          0.65
+        ],
+        "Digit1": [
+          0.8812182741116751,
+          0.65
+        ],
+        "Backquote": [
+          0.9421319796954315,
+          0.65
+        ]
+      }
+    },
+    "mouse": {
+      "file": "assets/props/mouse_km.png",
+      "show_in_state": [
+        "idle",
+        "type",
+        "mouse"
+      ],
+      "x": 0.1,
+      "y": 0.905,
+      "scale_h": 0.0825,
+      "rotation": 0,
+      "follow_cursor": true,
+      "area": {
+        "left": 0.05,
+        "right": 0.17,
+        "top": 0.868,
+        "bottom": 0.95
+      },
+      "map_screen": true,
+      "follow_ease": 0.28,
+      "flip_x": true,
+      "flip_y": true
+    }
+  },
+  "hands": {
+    "enabled": false,
+    "scale_h": 0.1,
+    "press_depth": 5,
+    "press_interval": 0.11,
+    "ease": 32.0,
+    "base": {
+      "left": {
+        "x": 0.318,
+        "y": 0.839
+      },
+      "right": {
+        "x": 0.682,
+        "y": 0.839
+      }
+    },
+    "rest": {
+      "left": {
+        "x": 0.316,
+        "y": 0.829
+      },
+      "right": {
+        "x": 0.684,
+        "y": 0.829
+      }
+    },
+    "height": 0.098,
+    "arm_frac": 0.0,
+    "mouse_grip_dx": 0.006,
+    "mouse_grip_dy": 0.105,
+    "rest_a": {
+      "left": {
+        "x": 0.356,
+        "y": 0.664
+      },
+      "right": {
+        "x": 0.544,
+        "y": 0.664
+      }
+    },
+    "idle_pose_min": 7.0,
+    "idle_pose_max": 16.0,
+    "hover_lift": 0.05,
+    "rotate": {
+      "left": -6.0,
+      "right": 6.0
+    }
+  },
+  "arms": {
+    "enabled": true,
+    "color": "#7BCF6E",
+    "edge": "#2E3827",
+    "width": 0.098,
+    "taper": 0.7,
+    "bend": 0.045,
+    "shoulder": {
+      "left": {
+        "x": 0.338,
+        "y": 0.678
+      },
+      "right": {
+        "x": 0.662,
+        "y": 0.678
+      }
+    },
+    "wrist_ratio": 0.5,
+    "wrist_mode": true,
+    "wrist_len": 0.95,
+    "fade": 0.32,
+    "wrist": 0.064,
+    "line": 2.6,
+    "grip": 0.14,
+    "skin_probe": {
+      "left": {
+        "x": 0.213,
+        "y": 0.7
+      },
+      "right": {
+        "x": 0.8,
+        "y": 0.64
+      }
+    },
+    "use_probe": false,
+    "wrist_align": 1.0,
+    "width_px": 13.0,
+    "wrist_px": 14.0,
+    "end_extend": 0.022,
+    "end_pad": 0.0,
+    "end_grip": 0.06,
+    "shoulder_inset_px": -12.0,
+    "mode": "sprite_bone",
+    "hand_at": 0.96,
+    "sprite_scale": 0.95,
+    "hand_target": {
+      "left": {
+        "x": 0.335,
+        "y": 0.84
+      },
+      "right": {
+        "x": 0.62,
+        "y": 0.84
+      }
+    },
+    "seg": 26,
+    "bend_px": 1.1,
+    "breath_px": 1.0,
+    "press_px": 1.4,
+    "overlap": 1.0,
+    "elbow_dy": 0.1,
+    "sprite_w": 0.078,
+    "hand_tilt": 0.0,
+    "hand_squash": 0.18,
+    "hand_scale": 0.93,
+    "finger_deg": 5.0,
+    "finger_squash": 0.18,
+    "shoulder_ball_k": 0.66,
+    "shoulder_ball": false,
+    "hand_overlap": 9.0,
+    "shoulder_bury_px": 0.0,
+    "shoulder_lift_px": 0.0,
+    "shoulder_uv": {
+      "left": {
+        "x": 0.285,
+        "y": 0.525
+      },
+      "right": {
+        "x": 0.61,
+        "y": 0.525
+      }
+    },
+    "rest_uv": {
+      "left": {
+        "x": 0.285,
+        "y": 0.765
+      },
+      "right": {
+        "x": 0.61,
+        "y": 0.765
+      }
+    },
+    "typing_elbow_out_px": 9.0
+  },
+  "eyes": {
+    "enabled": true,
+    "skin": "#77CF6E",
+    "line": "#2E3827",
+    "pupil": "#171512",
+    "pupil_ratio": 0.46,
+    "outline": 2.8,
+    "track_speed": 0.3,
+    "left": {
+      "cx": 0.226,
+      "cy": 0.103,
+      "w": 0.183,
+      "h": 0.152
+    },
+    "right": {
+      "cx": 0.607,
+      "cy": 0.101,
+      "w": 0.183,
+      "h": 0.152
+    },
+    "focus_cover": 0.34,
+    "lazy_cover": 0.28,
+    "idle_lazy_after": 12.0,
+    "focus_hold": 3.0,
+    "blink_min": 2.8,
+    "blink_max": 6.5,
+    "blink_duration": 0.12,
+    "gaze_max": 0.8,
+    "lid_width": 0.15,
+    "focus_tilt": 30.0,
+    "idle_cover": 0.16,
+    "lid_duration": [
+      1.2,
+      2.4
+    ],
+    "lid_interval": [
+      7.0,
+      15.0
+    ],
+    "rim": "#2E3827",
+    "doze_after": 25.0,
+    "doze_cover": 0.54,
+    "focus_after": 3.0,
+    "doze_bot": 0.44,
+    "zzz_color": "#2E3827",
+    "squint_top": 0.445,
+    "squint_bot": 0.445
+  },
+  "letters": {
+    "enabled": true,
+    "height": 13,
+    "pad_x": 4,
+    "min_width": 11,
+    "font_size": 9,
+    "radius": 3,
+    "bg": "#fffdf6",
+    "border": "#b0aaab",
+    "text": "#302d32",
+    "rise_px": 10,
+    "swing": 0,
+    "life": 1.15,
+    "life_wheel": 1.0,
+    "max_tiles": 7,
+    "fade_in": 10,
+    "fade_out": 3,
+    "anchor_x": 0.5,
+    "anchor_y": 1.15,
+    "follow_key": true
+  },
+  "tongue": {
+    "enabled": true,
+    "anchor_x": 0.366,
+    "anchor_y": 0.3,
+    "color": "#F26D86",
+    "edge": "#2E3827",
+    "width": 13,
+    "states": [
+      "mouse"
+    ],
+    "fork_lift": -0.2,
+    "key_dx": 0.22,
+    "key_dy": -0.24,
+    "sprite_root": [
+      0.658,
+      0.2678
+    ],
+    "sprite_fork": [
+      0.1,
+      0.78
+    ],
+    "sprite_scale": 1.0,
+    "sprite_squash": 2.4,
+    "sprite_geo": [
+      0.3767,
+      0.6098,
+      135.0,
+      0.4497,
+      0.5052
+    ],
+    "sprite_rotate": 0.0,
+    "sprite_root_inset": 0.3,
+    "sprite_shift_x": 0.0,
+    "sprite_pin_dx": -0.4,
+    "sprite_width": 0.072,
+    "mode": "bone",
+    "geo": {
+      "w_root": 0.078,
+      "w_mid": 0.03,
+      "w_tip": 0.026,
+      "bend": 0.0,
+      "fork_w": 0.082,
+      "notch": 0.95,
+      "line": 1.6,
+      "root_inset": 0.052,
+      "w_tip_thick": 0.082,
+      "head_len": 0.22
+    },
+    "sprite_aspect": 0.95,
+    "mask_root": false,
+    "sprite_width_px": 20.0,
+    "mask_w_ratio": 0.85,
+    "mask_h_ratio": 0.55,
+    "bone": {
+      "flat": "assets/props/tongue_flat.png",
+      "seg": 28,
+      "thick": 9.5,
+      "core_h": 160.0,
+      "amp": 0.0,
+      "sag": 0.0,
+      "wave": 1.7,
+      "full_px": 150.0,
+      "overlap": 1.12,
+      "root_inset": 2.0,
+      "sb": 0.0,
+      "fork_start": 0.83
+    },
+    "head_root_uv": [
+      0.2979683972911964,
+      0.31758034026465026
+    ],
+    "dual_contact": true,
+    "button_uv": [
+      [
+        0.23,
+        0.69
+      ],
+      [
+        0.63,
+        0.66
+      ]
+    ]
+  },
+  "animation": {
+    "breath_enabled": false,
+    "breath_amp": 0.035,
+    "breath_period": 2.6,
+    "float_enabled": false,
+    "float_px": 3,
+    "blink_enabled": false,
+    "blink_gaps": [
+      4.1,
+      5.7,
+      3.3
+    ],
+    "blink_close": 0.09,
+    "blink_open": 0.16
+  },
+  "settings": {
+    "breed": "axi",
+    "keyboardSound": false,
+    "mouseSound": false,
+    "keyboardTone": "mx-clear",
+    "mouseTone": "crisp",
+    "keyboardVolume": 50,
+    "mouseVolume": 50,
+    "showKeyLabels": false,
+    "showKeyBubbles": true,
+    "privacyMode": false,
+    "paused": false,
+    "clickThrough": false,
+    "alwaysOnTop": true,
+    "reducedMotion": false,
+    "handoverAnimation": true,
+    "duelVoice": true
+  },
+  "poses": [
+    {
+      "id": "idle",
+      "file": "body/body_notail.png",
+      "label": "待机"
+    },
+    {
+      "id": "type",
+      "file": "body/body_notail.png",
+      "label": "打字"
+    },
+    {
+      "id": "mouse",
+      "file": "body/body_notail.png",
+      "label": "控鼠标"
+    }
+  ],
+  "body_extra": 0.27,
+  "mouth": {
+    "enabled": false,
+    "states": [
+      "mouse"
+    ],
+    "w": 0.085,
+    "h": 0.06,
+    "y_offset": 0.012,
+    "color": "#F26D86",
+    "edge": "#2E3827",
+    "outline": 0.0,
+    "mask_root": true
+  },
+  "tail": {
+    "enabled": true,
+    "style": "bone",
+    "still": true,
+    "curve_ox": 0.62,
+    "curve_oy": 0.8,
+    "curve_c1x": 0.165,
+    "curve_c1y": -0.135,
+    "curve_c2x": 0.195,
+    "curve_c2y": -0.33,
+    "curve_tx": 0.01,
+    "curve_ty": -0.425,
+    "curve_r0": 0.074,
+    "curve_r1": 0.014,
+    "curve_edge": 1.4,
+    "edge": "#2E3827",
+    "color": "#7BCF6E",
+    "color_hi": "#8BDB7E",
+    "sway": 0.085,
+    "speed": 2.2,
+    "bone_len": 0.54,
+    "bone_seg": 34,
+    "bone_deg": -100.0,
+    "bone_curl": 108.0,
+    "bone_amp": 14.0,
+    "root_x": 0.455,
+    "root_y": 0.865,
+    "swap_interval": [
+      3.0,
+      7.0
+    ],
+    "flip_speed": 2.2
+  },
+  "head_file": "assets/body/head.png",
+  "body_headless_file": "assets/body/body_headless.png",
+  "lean": {
+    "mouse_deg": -6.5,
+    "speed": 0.14,
+    "squish": 0.0,
+    "shift_per_deg": 1.6
+  },
+  "lip": {
+    "enabled": true,
+    "file": "assets/props/upper_lip.png",
+    "states": [
+      "mouse"
+    ],
+    "w": 0.66,
+    "h": 0.152,
+    "anchor_x": 0.2957,
+    "anchor_y": 0.2432,
+    "nostril_x": 0.3752,
+    "nostril_y": 0.3407,
+    "dx": -0.006,
+    "dy": 0.02,
+    "opacity": 1.0,
+    "clip_top": 0.02,
+    "use_nomouth_when_tongue": false,
+    "clip_left": 0.1,
+    "clip_right": 0.1,
+    "original_head_patch": true,
+    "root_patch_uv": [
+      [
+        0.18623024830699775,
+        0.24574669187145556
+      ],
+      [
+        0.4006772009029345,
+        0.24574669187145556
+      ],
+      [
+        0.4006772009029345,
+        0.3487712665406427
+      ],
+      [
+        0.34988713318284426,
+        0.3449905482041588
+      ],
+      [
+        0.3216704288939052,
+        0.33553875236294894
+      ],
+      [
+        0.2979683972911964,
+        0.32325141776937616
+      ],
+      [
+        0.2765237020316027,
+        0.332703213610586
+      ],
+      [
+        0.24266365688487584,
+        0.34215500945179583
+      ],
+      [
+        0.18623024830699775,
+        0.3506616257088847
+      ]
+    ]
+  },
+  "head_nomouth_file": "assets/body/head_nomouth.png",
+  "neck_patch_file": "",
+  "neck_patch_top": 0.32,
+  "window_follow": {
+    "enabled": false,
+    "ease": 7.0,
+    "anchor_x": 0.085,
+    "anchor_y": 0.78
+  },
+  "person_scale": 0.6,
+  "sign": {
+    "manifest": "assets/props/claw_sign/manifest.json",
+    "rise_seconds": 0.78,
+    "hold_seconds": 7.0,
+    "fall_seconds": 0.85,
+    "auto_idle": false,
+    "caption": "无聊可以扫码\n玩玩我的小游戏"
+  },
+  "rig": {
+    "enabled": true,
+    "render_interval_ms": 33,
+    "skin_quality": 2,
+    "neck_y": 0.43,
+    "seat_y": 0.79,
+    "torso_reach_px": 11.0,
+    "torso_response": 8.0,
+    "wrist_response": 28.0,
+    "hand_reach_px": 13.0,
+    "finger_root_y": 0.53,
+    "finger_flex": 0.22,
+    "finger_hinge_deg": 6.0,
+    "rest_response": 6.5,
+    "hands_release_s": 0.23,
+    "key_hold_ms": 230
+  },
+  "zzz": {
+    "x_step": 5.0,
+    "x_drift": 3.0,
+    "y_step": 3.0,
+    "y_drift": 5.0,
+    "cycle": 2.55,
+    "stagger": 0.85,
+    "color": "#2E3827",
+    "head_x": 0.73,
+    "head_y": 0.105,
+    "gap_px": 1.0,
+    "font_px": 16.0
+  },
+  "head_chat": {
+    "wake_seconds": 3.0,
+    "voice_seconds": 180
+  },
+  "idle_actions": {
+    "wait_seconds": [
+      12,
+      25
+    ],
+    "sleep_seconds": [
+      12,
+      22
+    ],
+    "look_seconds": 5.6,
+    "curious_enabled": true,
+    "curious_seconds": 6.4,
+    "tongue_tip_file": "assets/props/idle_pose_right_tongue.png",
+    "tongue_tip_width": 0.105,
+    "tongue_tip_angle": 125.0,
+    "tongue_right_uv": [
+      0.635,
+      0.327
+    ],
+    "prefer_folded_hands": true
+  },
+  "local_wake": {
+    "enabled": true,
+    "single_phrase": false,
+    "threshold": 0.16,
+    "idle_seconds": 20,
+    "energy_floor": 0.0025
+  },
+  "local_ai": {
+    "model": "qwen2.5:0.5b",
+    "threshold": 0.004,
+    "language": "system"
+  },
+  "mac_auto_follow": true,
+  "daily_lookup": {
+    "enabled": true,
+    "city": ""
+  },
+  "agent_notifications": {
+    "statuses": {
+      "completed": true,
+      "needs_confirmation": true,
+      "failed": true
+    },
+    "sources": {
+      "workbuddy": true,
+      "claude": true,
+      "codex": true,
+      "other": true
+    },
+    "labels": {
+      "completed": "任務已完成！",
+      "needs_confirmation": "需要你確認！",
+      "failed": "任務遇到問題！"
+    },
+    "voice": true,
+    "hold_seconds": 20
+  },
+  "agent_setup": {
+    "agent": "workbuddy",
+    "seen": true
+  },
+  "window_position": [
+    1111,
+    284
+  ],
+  "voice_actions": {
+    "enabled": true,
+    "allow_apps": true,
+    "allow_urls": true,
+    "homepage": "https://www.baidu.com",
+    "apps": {
+      "微信": "C:/Program Files\\Tencent\\Weixin\\Weixin.exe",
+      "chrome": "C:/Program Files\\Google\\Chrome\\Application\\chrome.exe",
+      "edge": "C:/Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+      "steam": "D:/soft/STEAM/steam.exe"
+    },
+    "sites": {}
+  }
+}

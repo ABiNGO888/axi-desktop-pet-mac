@@ -1,0 +1,99 @@
+V2.6.4 offline validation: 15 scripts passed, 54 Python files parsed.
+No Windows/macOS microphone, playback device, GUI, or actual model inference tested.
+
+_test_animation_rig.py: PASS
+PASS torso: 9 poses, seated region identical, head anchor follows neck
+PASS arms: 6 chains, continuous texture, independent finger influences, wrist region fixed
+PASS tail: fixed root, equal bone lengths, both sides, smooth direction sweep
+PASS tongue: 4 extension lengths, continuous texture, no alpha fringes
+Offline torso + 2 arms mean: 20.83 ms (not real FPS)
+
+_test_caption_animation.py: PASS
+PASS: partial/delta/final sentence queue, deduplication, 390 non-overlap placements, no-space fallback
+
+_test_elbow_zzz.py: PASS
+PASS: 180 typing elbow/key poses, min outward bulge 5.44px, max numeric contact error 0.000px
+PASS: 4 actual-texture bent arm poses, shared shoulder/wrist and neutral continuity
+PASS: 1836 compact head-side Z glyph positions, 4 scales; GUI glyph appearance untested
+
+_test_idle_animation.py: PASS
+PASS: four random idle modes, both gaze sweeps, curious pose envelope, fixed body-relative shoulder, activity/sign cancellation and feature fallback.
+PASS: extracted left/right reference arms and right mouth tongue wired to original body/head anchors.
+
+_test_local_ai.py: PASS
+模型已就绪：sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17
+test_config_defaults (__main__.LocalTests.test_config_defaults) ... ok
+test_greeting (__main__.LocalTests.test_greeting) ... ok
+test_local_chat (__main__.LocalTests.test_local_chat) ... ok
+test_loopback (__main__.LocalTests.test_loopback) ... ok
+test_model_missing_fallback (__main__.LocalTests.test_model_missing_fallback) ... ok
+test_quick_no_llm (__main__.LocalTests.test_quick_no_llm) ... ok
+test_readiness (__main__.LocalTests.test_readiness) ... ok
+test_setup_download_skipped (__main__.LocalTests.test_setup_download_skipped) ... ok
+test_voice_turns (__main__.LocalTests.test_voice_turns) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.010s
+
+OK
+
+_test_local_wake.py: PASS
+PASS local wake dispatch, 3-second edge, double phrase, disabled/busy, sign deferred, retry recovery, model file validation and missing-model fallback (mock)
+
+_test_pet_interaction.py: PASS
+PASS: single keyboard click, repeat prevention, fast double-click, 3-second deadline, expiry, drag, sign/voice exclusion, mock voice start/cancel/error cleanup.
+
+_test_rest_pose.py: PASS
+PASS default folded-hands rest, typing/mouse/sign exclusion, separate curious tongue, sleep fallback
+
+_test_sign_animation.py: PASS
+PASS: 37 RGBA frames, 7-second hold, reverse playback, source QR pixels, normal tail retained, right arm handoff and trigger guard.
+
+_test_sign_caption.py: PASS
+PASS: local sign caption, entire seven-second hold, no caption during rise/fall, common trigger path
+
+_test_tongue_contacts.py: PASS
+PASS: 36 synthetic tongue poses, both contact targets, connected full extension
+
+_test_user_arms.py: PASS
+PASS controller: idle lap, independent keys, both hands, release while mouse active
+PASS actual texture: 30 skinned combinations, fixed body shoulder / wrist, 4 independent digit influences
+PASS short tap queue and all mapped key contact solver targets
+
+_test_v262_fix.py: PASS
+阿蜥 V2.6.4 | LOCAL AI ONLY | MODEL DOWNLOAD FIX
+启动目录 / Folder: /tmp/tmp33v6r22r
+本地 AI 安装未完成，暂不打开桌宠。请查看上方错误，修复后重新启动。
+test_launch_setup_failure_does_not_start_main (__main__.FixTests.test_launch_setup_failure_does_not_start_main) ... ok
+test_local_only (__main__.FixTests.test_local_only) ... ok
+test_question_only (__main__.FixTests.test_question_only) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.054s
+
+OK
+
+_test_v263.py: PASS
+复用附近旧版已安装模型：sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17
+test_fast (__main__.Tests.test_fast) ... ok
+test_hold (__main__.Tests.test_hold) ... ok
+test_mailbox (__main__.Tests.test_mailbox) ... ok
+test_model_reuse (__main__.Tests.test_model_reuse) ... ok
+test_original_alpha (__main__.Tests.test_original_alpha) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.976s
+
+OK
+
+_test_v264.py: PASS
+test_assets_unchanged (__main__.Fix.test_assets_unchanged) ... ok
+test_audio_clock (__main__.Fix.test_audio_clock) ... ok
+test_caption_and_mouth (__main__.Fix.test_caption_and_mouth) ... ok
+test_exact_segment_and_audio_output (__main__.Fix.test_exact_segment_and_audio_output) ... ok
+test_follow_defaults_and_model (__main__.Fix.test_follow_defaults_and_model) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.731s
+
+OK

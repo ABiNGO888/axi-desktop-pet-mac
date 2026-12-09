@@ -1,0 +1,84 @@
+V2.6.8 regression results (offline; no physical Windows/macOS or actual Agent connection).
+
+=== _test_v265.py exit=0 ===
+test_clock_no_network_or_llm (__main__.Tests.test_clock_no_network_or_llm) ... ok
+test_names (__main__.Tests.test_names) ... ok
+test_news_search (__main__.Tests.test_news_search) ... ok
+test_offline_and_optout (__main__.Tests.test_offline_and_optout) ... ok
+test_sequence (__main__.Tests.test_sequence) ... ok
+test_weather_data (__main__.Tests.test_weather_data) ... ok
+test_weather_followup (__main__.Tests.test_weather_followup) ... ok
+test_worker_double_fallback (__main__.Tests.test_worker_double_fallback) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.022s
+
+OK
+
+
+=== _test_v266.py exit=0 ===
+test_gui_handoff (__main__.Tests.test_gui_handoff) ... ok
+test_homophones (__main__.Tests.test_homophones) ... ok
+test_interval_and_no_double_count (__main__.Tests.test_interval_and_no_double_count) ... ok
+test_mock_microphone_paths (__main__.Tests.test_mock_microphone_paths) ... ok
+test_variants (__main__.Tests.test_variants) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.106s
+
+OK
+
+
+=== _test_v267.py exit=0 ===
+test_dsp (__main__.V267.test_dsp) ... ok
+test_explicit_fresh_no_llm (__main__.V267.test_explicit_fresh_no_llm) ... ok
+test_language (__main__.V267.test_language) ... ok
+test_llm_language (__main__.V267.test_llm_language) ... ok
+test_refusal_routes_to_web_and_failure (__main__.V267.test_refusal_routes_to_web_and_failure) ... ok
+test_voice_input_poll_independent (__main__.V267.test_voice_input_poll_independent) ... ok
+test_web_provider_fallback (__main__.V267.test_web_provider_fallback) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 1.037s
+
+OK
+
+
+=== _test_v268.py exit=0 ===
+test_board_fit_and_geometry (__main__.Tests.test_board_fit_and_geometry) ... ok
+test_gui_queue_ack_and_timeout (__main__.Tests.test_gui_queue_ack_and_timeout) ... ok
+test_mcp_subprocess (__main__.Tests.test_mcp_subprocess) ... ok
+test_menu_and_core (__main__.Tests.test_menu_and_core) ... ok
+test_queue_and_status (__main__.Tests.test_queue_and_status) ... ok
+test_real_qt_render (__main__.Tests.test_real_qt_render) ... skipped 'PySide6 not installed; actual Qt render not tested'
+
+----------------------------------------------------------------------
+Ran 6 tests in 1.135s
+
+OK (skipped=1)
+
+
+=== _test_tongue_contacts.py exit=0 ===
+PASS: 36 synthetic tongue poses, both contact targets, connected full extension
+PASS: 27 screenshot-like pose/scale combinations; shaft cross-sections stay centred
+
+
+=== _test_animation_rig.py exit=0 ===
+PASS torso: 9 poses, seated region identical, head anchor follows neck
+PASS arms: 6 chains, continuous texture, independent finger influences, wrist region fixed
+PASS tail: fixed root, equal bone lengths, both sides, smooth direction sweep
+PASS tongue: 4 extension lengths, continuous texture, no alpha fringes
+Offline torso + 2 arms mean: 45.36 ms (not real FPS)
+
+
+=== _test_sign_animation.py exit=0 ===
+PASS: 37 RGBA frames, 7-second hold, reverse playback, source QR pixels, normal tail retained, right arm handoff and trigger guard.
+
+
+=== _test_sign_caption.py exit=0 ===
+PASS: local sign caption, entire seven-second hold, no caption during rise/fall, common trigger path
+
+
+=== _test_pet_interaction.py exit=0 ===
+PASS: single keyboard click, repeat prevention, fast double-click, 3-second deadline, expiry, drag, sign/voice exclusion, mock voice start/cancel/error cleanup.
+

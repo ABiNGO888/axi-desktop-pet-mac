@@ -1,0 +1,35 @@
+AXI V2.6.16 regression results
+Generated: 2026-12-06 15:01:19  |  Python: 3.11.9
+_test_v262_fix     OK       Ran 3 tests in 0.037s
+_test_v263         OK       Ran 5 tests in 0.635s
+_test_v264         OK       Ran 5 tests in 1.264s
+_test_v265         OK       Ran 8 tests in 0.151s
+_test_v266         OK       Ran 5 tests in 0.223s
+_test_v267         OK       Ran 7 tests in 1.272s
+_test_v268         OK       Ran 6 tests in 0.696s
+_test_v269         OK       Ran 5 tests in 0.556s
+_test_v2610        OK       Ran 3 tests in 0.036s
+_test_v2611        OK       Ran 5 tests in 0.413s
+_test_v2612        OK       Ran 8 tests in 0.336s
+_test_v2613        OK       Ran 6 tests in 2.486s
+_test_v2614        OK       Ran 7 tests in 0.256s
+_test_v2615        OK       Ran 5 tests in 0.467s
+_test_v2616        OK       Ran 18 tests in 0.554s
+
+TOTAL: 96 tests across 15 modules | failures: 0
+
+Covered by _test_v2616 (new in this release)
+- verification board is exactly three lines: 與 / full Agent name / 連動成功！
+- English words wrap as whole tokens; an oversized single word is scaled as a whole line
+- CJK still wraps per character; GPT-4, Claude's, C++ stay intact
+- axi_deleted requires target_type=file + success=true + user_authorized=true
+- no OS trash / recycle-bin polling remains; keyboard and idle never trigger the animation
+- topmost watchdog: the pet re-asserts its z-order when another window covers it
+- launchers and version strings are 2.6.16
+
+Legacy suites adjusted where 2.6.16 intentionally changed behaviour
+- _test_v2612: axi_deleted now needs the third argument
+- _test_v2614: three-line board expected; wizard wording updated
+- _test_v268: oversized Latin word is scaled, not clipped
+- _test_v2611/_test_v2613/_test_v2615: Windows short-path (ADMINI~1) normalisation
+- _test_v262_fix: Windows .venv path (Scripts/python.exe)

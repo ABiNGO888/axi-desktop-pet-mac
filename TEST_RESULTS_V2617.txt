@@ -1,0 +1,22 @@
+AXI V2.6.17 regression results
+date: 2026-12-06 15:47
+
+_test_v2610      OK   3
+_test_v2611      OK   5
+_test_v2612      OK   8
+_test_v2613      OK   6
+_test_v2614      OK   7
+_test_v2615      OK   5
+_test_v2616      OK   18
+_test_v2617      OK   18
+_test_v262_fix   OK   3
+_test_v263       OK   5
+_test_v264       OK   5
+_test_v265       OK   8
+_test_v266       OK   5
+_test_v267       OK   7
+_test_v268       OK   6
+_test_v269       OK   5
+
+TOTAL 114 tests
+Installer: doctor.py exit 0; install_axi.py --verify-only -> RESULT: OK (live app), FAIL:not-running (clean folder)

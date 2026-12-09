@@ -1,0 +1,127 @@
+V2.6.6 regression verification
+Environment: Linux, Python 3.13.5; simulated audio/AI/GUI handoff, original texture and animation tests. No physical mic, speaker, Windows/macOS desktop, real Ollama/Sherpa models or online services tested. pypinyin not installed in test container; common homophone mapping tested, full dictionary fallback requires installed dependency.
+All 17 regression scripts passed. 151 original asset/reference files byte-identical to V2.6.5 ZIP.
+
+=== _test_animation_rig.py (exit 0) ===
+PASS torso: 9 poses, seated region identical, head anchor follows neck
+PASS arms: 6 chains, continuous texture, independent finger influences, wrist region fixed
+PASS tail: fixed root, equal bone lengths, both sides, smooth direction sweep
+PASS tongue: 4 extension lengths, continuous texture, no alpha fringes
+Offline torso + 2 arms mean: 18.04 ms (not real FPS)
+
+=== _test_caption_animation.py (exit 0) ===
+PASS: partial/delta/final sentence queue, deduplication, 390 non-overlap placements, no-space fallback
+
+=== _test_elbow_zzz.py (exit 0) ===
+PASS: 180 typing elbow/key poses, min outward bulge 5.44px, max numeric contact error 0.000px
+PASS: 4 actual-texture bent arm poses, shared shoulder/wrist and neutral continuity
+PASS: 1836 compact head-side Z glyph positions, 4 scales; GUI glyph appearance untested
+
+=== _test_idle_animation.py (exit 0) ===
+PASS: four random idle modes, both gaze sweeps, curious pose envelope, fixed body-relative shoulder, activity/sign cancellation and feature fallback.
+PASS: extracted left/right reference arms and right mouth tongue wired to original body/head anchors.
+
+=== _test_local_ai.py (exit 0) ===
+模型已就绪：sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17
+test_config_defaults (__main__.LocalTests.test_config_defaults) ... ok
+test_greeting (__main__.LocalTests.test_greeting) ... ok
+test_local_chat (__main__.LocalTests.test_local_chat) ... ok
+test_loopback (__main__.LocalTests.test_loopback) ... ok
+test_model_missing_fallback (__main__.LocalTests.test_model_missing_fallback) ... ok
+test_quick_no_llm (__main__.LocalTests.test_quick_no_llm) ... ok
+test_readiness (__main__.LocalTests.test_readiness) ... ok
+test_setup_download_skipped (__main__.LocalTests.test_setup_download_skipped) ... ok
+test_voice_turns (__main__.LocalTests.test_voice_turns) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.008s
+
+OK
+
+=== _test_local_wake.py (exit 0) ===
+PASS local wake dispatch, 3-second edge, double phrase, disabled/busy, sign interrupted without acknowledgement, retry recovery, model file validation and missing-model fallback (mock)
+
+=== _test_pet_interaction.py (exit 0) ===
+PASS: single keyboard click, repeat prevention, fast double-click, 3-second deadline, expiry, drag, sign/voice exclusion, mock voice start/cancel/error cleanup.
+
+=== _test_rest_pose.py (exit 0) ===
+PASS default folded-hands rest, typing/mouse/sign exclusion, separate curious tongue, sleep fallback
+
+=== _test_sign_animation.py (exit 0) ===
+PASS: 37 RGBA frames, 7-second hold, reverse playback, source QR pixels, normal tail retained, right arm handoff and trigger guard.
+
+=== _test_sign_caption.py (exit 0) ===
+PASS: local sign caption, entire seven-second hold, no caption during rise/fall, common trigger path
+
+=== _test_tongue_contacts.py (exit 0) ===
+PASS: 36 synthetic tongue poses, both contact targets, connected full extension
+
+=== _test_user_arms.py (exit 0) ===
+PASS controller: idle lap, independent keys, both hands, release while mouse active
+PASS actual texture: 30 skinned combinations, fixed body shoulder / wrist, 4 independent digit influences
+PASS short tap queue and all mapped key contact solver targets
+
+=== _test_v262_fix.py (exit 0) ===
+阿蜥 V2.6.6 | LOCAL AI ONLY | WAKE AND DAILY LOOKUP
+启动目录 / Folder: /tmp/tmpt5_skhik
+本地 AI 安装未完成，暂不打开桌宠。请查看上方错误，修复后重新启动。
+test_launch_setup_failure_does_not_start_main (__main__.FixTests.test_launch_setup_failure_does_not_start_main) ... ok
+test_local_only (__main__.FixTests.test_local_only) ... ok
+test_question_only (__main__.FixTests.test_question_only) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.046s
+
+OK
+
+=== _test_v263.py (exit 0) ===
+复用附近旧版已安装模型：sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17
+test_fast (__main__.Tests.test_fast) ... ok
+test_hold (__main__.Tests.test_hold) ... ok
+test_mailbox (__main__.Tests.test_mailbox) ... ok
+test_model_reuse (__main__.Tests.test_model_reuse) ... ok
+test_original_alpha (__main__.Tests.test_original_alpha) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.803s
+
+OK
+
+=== _test_v264.py (exit 0) ===
+test_assets_unchanged (__main__.Fix.test_assets_unchanged) ... ok
+test_audio_clock (__main__.Fix.test_audio_clock) ... ok
+test_caption_and_mouth (__main__.Fix.test_caption_and_mouth) ... ok
+test_exact_segment_and_audio_output (__main__.Fix.test_exact_segment_and_audio_output) ... ok
+test_follow_defaults_and_model (__main__.Fix.test_follow_defaults_and_model) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.594s
+
+OK
+
+=== _test_v265.py (exit 0) ===
+test_clock_no_network_or_llm (__main__.Tests.test_clock_no_network_or_llm) ... ok
+test_names (__main__.Tests.test_names) ... ok
+test_news_search (__main__.Tests.test_news_search) ... ok
+test_offline_and_optout (__main__.Tests.test_offline_and_optout) ... ok
+test_sequence (__main__.Tests.test_sequence) ... ok
+test_weather_data (__main__.Tests.test_weather_data) ... ok
+test_weather_followup (__main__.Tests.test_weather_followup) ... ok
+test_worker_double_fallback (__main__.Tests.test_worker_double_fallback) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.009s
+
+OK
+
+=== _test_v266.py (exit 0) ===
+test_gui_handoff (__main__.Tests.test_gui_handoff) ... ok
+test_homophones (__main__.Tests.test_homophones) ... ok
+test_interval_and_no_double_count (__main__.Tests.test_interval_and_no_double_count) ... ok
+test_mock_microphone_paths (__main__.Tests.test_mock_microphone_paths) ... ok
+test_variants (__main__.Tests.test_variants) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.063s
+
+OK

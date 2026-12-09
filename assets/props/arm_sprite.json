@@ -1,0 +1,102 @@
+{
+  "left": {
+    "file": "assets/props/arm_sprite_left.png",
+    "w": 241,
+    "h": 702,
+    "top_x": 0.6846473029045643,
+    "mid_x": 0.504149377593361,
+    "bottom_x": 0.495850622406639,
+    "top_w": 109,
+    "bottom_w": 144,
+    "upper_file": "assets/props/arm_upper_left.png",
+    "upper_w": 241,
+    "upper_h": 533,
+    "hand_file": "assets/props/hand_sprite_left.png",
+    "hand_w": 241,
+    "hand_h": 177,
+    "hand_top_x": 0.495850622406639,
+    "hand_cut": 525,
+    "wrist_row": 525,
+    "wrist_center": 119.5,
+    "finger_centers": [
+      28,
+      95,
+      176,
+      221
+    ],
+    "source_box": [
+      465,
+      100,
+      706,
+      802
+    ],
+    "digit_tips": [
+      [
+        28.0,
+        673.0
+      ],
+      [
+        95.0,
+        699.0
+      ],
+      [
+        176.0,
+        694.0
+      ],
+      [
+        198.0,
+        679.0
+      ]
+    ]
+  },
+  "right": {
+    "file": "assets/props/arm_sprite_right.png",
+    "w": 241,
+    "h": 701,
+    "top_x": 0.3091286307053942,
+    "mid_x": 0.491701244813278,
+    "bottom_x": 0.5020746887966805,
+    "top_w": 110,
+    "bottom_w": 143,
+    "upper_file": "assets/props/arm_upper_right.png",
+    "upper_w": 241,
+    "upper_h": 533,
+    "hand_file": "assets/props/hand_sprite_right.png",
+    "hand_w": 241,
+    "hand_h": 176,
+    "hand_top_x": 0.5020746887966805,
+    "hand_cut": 525,
+    "wrist_row": 525,
+    "wrist_center": 121.0,
+    "finger_centers": [
+      20,
+      66,
+      146,
+      210
+    ],
+    "source_box": [
+      1067,
+      100,
+      1308,
+      801
+    ],
+    "digit_tips": [
+      [
+        42.0,
+        671.0
+      ],
+      [
+        66.0,
+        694.0
+      ],
+      [
+        146.0,
+        698.0
+      ],
+      [
+        210.0,
+        676.0
+      ]
+    ]
+  }
+}

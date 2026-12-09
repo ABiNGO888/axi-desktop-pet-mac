@@ -1,0 +1,6 @@
+AXI V2.6.9 - local Agent setup guide
+Base: V2.6.8 release. No changes to original artwork or animation/voice logic.
+_test_v269.py: 4 passed, 1 skipped (PySide6 unavailable). Tested generated JSON, absolute paths with spaces/Chinese, POSIX argument roundtrip, PowerShell quoting strings, real MCP subprocess handshake/tool discovery, actual CLI notification into isolated mailbox, menu wiring and prompts. PowerShell execution itself not tested.
+_test_v268.py: 5 passed, 1 skipped (PySide6 unavailable). Queue/ack/timeout, real MCP subprocess tool calls, simulated menu and board geometry.
+_test_tongue_contacts.py: 36 synthetic contact poses and 27 shaft-straightness cases passed.
+Remaining: actual Windows/macOS dialog rendering, clipboard and menu interaction, Agent client setup and end-to-end external client calls, actual voice/keyboard/mouse/board rendering. No platform-specific hook was installed; no actual external Agent connected during testing.
