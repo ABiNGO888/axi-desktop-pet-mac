@@ -50,7 +50,7 @@ BUILTIN_APPS = {
                r"C:\Program Files\Tencent\QQMusic\QQMusic.exe"],
     "网易云音乐": [r"C:\Program Files\NetEase\CloudMusic\cloudmusic.exe"],
     "cloudmusic": [r"C:\Program Files\NetEase\CloudMusic\cloudmusic.exe"],
-    "飞书": [r"C:\Users\Administrator.DESKTOP-VBCVPMR\AppData\Local\Feishu\Feishu.exe",
+    "飞书": [r"C:\Users\<用户名>\AppData\Local\Feishu\Feishu.exe",
              r"C:\Program Files\Feishu\Feishu.exe",
              r"C:\Program Files (x86)\Feishu\Feishu.exe"],
     "chrome": [r"C:\Program Files\Google\Chrome\Application\chrome.exe",
@@ -58,7 +58,7 @@ BUILTIN_APPS = {
     "edge": [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
              r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"],
     "steam": [r"D:\soft\STEAM\steam.exe"],
-    "豆包": [r"C:\Users\Administrator.DESKTOP-VBCVPMR\AppData\Local\Doubao\Application\Doubao.exe"],
+    "豆包": [r"C:\Users\<用户名>\AppData\Local\Doubao\Application\Doubao.exe"],
     "workbuddy": [r"C:\Program Files\WorkBuddy\WorkBuddy.exe"],
 }
 
