@@ -12,8 +12,47 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import webbrowser
 from pathlib import Path
+
+LOG_PATH = Path(__file__).with_name("voice_actions.log")
+_LOG_LOCK = __import__("threading").Lock()
+
+
+def _log(event, **fields):
+    """记录语音操作链路，便于定位「说了没反应」。只写本地，不上传。"""
+    try:
+        line = time.strftime("[%Y-%m-%d %H:%M:%S] ") + event + " " + \
+               " ".join("%s=%r" % (k, v) for k, v in fields.items()) + "\n"
+        with _LOG_LOCK:
+            with open(LOG_PATH, "a", encoding="utf-8") as fh:
+                fh.write(line)
+                if fh.tell() > 512 * 1024:
+                    fh.seek(0)
+                    data = fh.read()
+                    fh.seek(0)
+                    fh.truncate()
+                    fh.write(data[-256 * 1024:])
+    except Exception:
+        pass
+
+
+# SenseVoice 在繁体语境下会把「打开计算器」识别成「開啟計算器」。
+# 只在白名单匹配前做字符级归一化，不改变真正执行的路径。
+TRAD_TO_SIMP = {
+    "開": "开", "啟": "启", "動": "动", "運": "运", "幫": "帮",
+    "記": "记", "計": "计", "網": "网", "頁": "页", "瀏": "浏",
+    "覽": "览", "設": "设", "畫": "画", "軟": "软", "體": "体",
+    "應": "应", "檔": "档", "視": "视", "資": "资", "訊": "讯",
+    "電": "电", "腦": "脑", "書": "书", "遊": "游", "話": "话",
+    "語": "语", "業": "业", "產": "产", "尋": "寻", "聞": "闻",
+    "聲": "声", "樂": "乐", "點": "点", "擊": "击", "關": "关",
+    "閉": "闭", "後": "后", "裡": "里", "幾": "几", "樣": "样",
+    "軟": "软", "碼": "码", "種": "种", "開": "开", "相關": "相关",
+}
+WORD_FIX = {"程式": "程序", "軟體": "软件", "檔案": "文件", "相關": "相关"}
+_TRAD_RE = re.compile("|".join(sorted(TRAD_TO_SIMP, key=len, reverse=True))) if TRAD_TO_SIMP else None
 
 DENY_WORDS = (
     "关机", "關機", "重启", "重啟", "重新启动", "重新啟動", "格式化", "删除", "刪除",
@@ -58,7 +97,27 @@ SITES = {
     "网易云音乐": "https://music.163.com", "163音乐": "https://music.163.com",
 }
 
+# 语音里常见的简称 → 真实程序别名。必须放在通用扫描之前，
+# 否则 "打开PS" 会命中 Git 自带的 ps.EXE（进程查看工具），看起来像没反应。
+ALIASES = {
+    "ps": ["C:/Program Files/Adobe/Adobe Photoshop 2026/Photoshop.exe"],
+    "photoshop": ["C:/Program Files/Adobe/Adobe Photoshop 2026/Photoshop.exe"],
+    "photoshop2026": ["C:/Program Files/Adobe/Adobe Photoshop 2026/Photoshop.exe"],
+    "pr": ["C:/Program Files/Adobe/Adobe Premiere Pro 2026/Adobe Premiere Pro.exe"],
+    "ai": ["C:/Program Files/Adobe/Adobe Illustrator 2026/Illustrator.exe"],
+    "vscode": ["%LOCALAPPDATA%/Programs/Microsoft VS Code/Code.exe"],
+    "code": ["%LOCALAPPDATA%/Programs/Microsoft VS Code/Code.exe"],
+    "visualstudiocode": ["%LOCALAPPDATA%/Programs/Microsoft VS Code/Code.exe"],
+    "blender": ["C:/Program Files/Blender Foundation/Blender 5.0/blender.exe"],
+    "剪映": ["D:/soft/jianying/JianyingPro/JianyingPro.exe"],
+    "剪映专业版": ["D:/soft/jianying/JianyingPro/JianyingPro.exe"],
+    "capcut": ["D:/soft/jianying/JianyingPro/JianyingPro.exe"],
+}
+
 BUILTIN_APPS = {
+    "ps": ALIASES["ps"], "photoshop": ALIASES["photoshop"],
+    "vscode": ALIASES["vscode"], "code": ALIASES["code"],
+    "blender": ALIASES["blender"],
     "计算器": ["calc.exe"], "calculator": ["calc.exe"],
     "记事本": ["notepad.exe"], "notepad": ["notepad.exe"],
     "画图": ["mspaint.exe"], "画图板": ["mspaint.exe"], "mspaint": ["mspaint.exe"],
@@ -88,7 +147,12 @@ SETTINGS_WORDS = ("设置", "設定", "settings")
 
 
 def _norm(text):
-    return re.sub(r"[\s，。！？、,.!?：:]+", "", str(text or "")).strip().lower()
+    value = str(text or "").strip().lower()
+    if _TRAD_RE is not None:
+        value = _TRAD_RE.sub(lambda m: TRAD_TO_SIMP[m.group(0)], value)
+    for wrong, right in WORD_FIX.items():
+        value = value.replace(wrong, right)
+    return re.sub(r"[\s，。！？、,.!?：:]+", "", value).strip()
 
 
 def _cfg_apps(cfg):
@@ -198,12 +262,108 @@ def _config_targets(name, cfg):
     return None
 
 
+_INSTALLED_CACHE = None
+
+
+def _installed_apps():
+    """从 Windows 卸载注册表收集已安装程序；只作为白名单候选，不执行任意命令。"""
+    global _INSTALLED_CACHE
+    if _INSTALLED_CACHE is not None:
+        return _INSTALLED_CACHE
+    result = {}
+    if os.name == "nt":
+        try:
+            import winreg
+            hives = (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER)
+            paths = (r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
+                     r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall")
+            for hive in hives:
+                for path in paths:
+                    try:
+                        root = winreg.OpenKey(hive, path)
+                    except OSError:
+                        continue
+                    index = 0
+                    while True:
+                        try:
+                            sub_name = winreg.EnumKey(root, index)
+                            index += 1
+                        except OSError:
+                            break
+                        try:
+                            sub = winreg.OpenKey(root, sub_name)
+                            display = str(winreg.QueryValueEx(sub, "DisplayName")[0])
+                        except OSError:
+                            continue
+                        if any(w in display.lower() for w in ("卸载", "uninstall")):
+                            continue
+                        exe = None
+                        try:
+                            raw = str(winreg.QueryValueEx(sub, "DisplayIcon")[0]).split(",")[0].strip('"')
+                            if raw.lower().endswith(".exe") and "uninst" not in raw.lower() and Path(raw).exists():
+                                exe = raw
+                        except OSError:
+                            pass
+                        if exe is None:
+                            try:
+                                location = str(winreg.QueryValueEx(sub, "InstallLocation")[0]).strip('"')
+                                folder = Path(location)
+                                if folder.is_dir():
+                                    for candidate in folder.glob("*.exe"):
+                                        stem = candidate.stem.lower()
+                                        if "uninst" not in stem and len(stem) >= 3:
+                                            exe = str(candidate)
+                                            break
+                            except OSError:
+                                pass
+                        if exe and display:
+                            result[_norm(display)] = [exe]
+                    try:
+                        winreg.CloseKey(root)
+                    except OSError:
+                        pass
+        except Exception:
+            pass
+    _INSTALLED_CACHE = result
+    return result
+
+
+def _resolve_targets(targets):
+    """展开环境变量并剔除不存在的路径；系统命令（calc.exe 等）原样保留。"""
+    if isinstance(targets, str):
+        targets = [targets]
+    found = []
+    for target in targets or []:
+        value = os.path.expandvars(str(target)).replace("/", os.sep)
+        name = os.path.basename(value).lower()
+        if value.lower().startswith("ms-settings:") or shutil.which(value) or shutil.which(name):
+            found.append(value)
+        elif Path(value).exists():
+            found.append(value)
+    return found or None
+
+
 def _builtin_targets(name):
     key = _norm(name)
+    alias = ALIASES.get(key)
+    if alias:
+        resolved = _resolve_targets(alias)
+        if resolved:
+            return resolved
     if key in BUILTIN_APPS:
-        return BUILTIN_APPS[key]
-    for alias, targets in BUILTIN_APPS.items():
-        if alias and (alias in key or key in alias):
+        resolved = _resolve_targets(BUILTIN_APPS[key])
+        if resolved:
+            return resolved
+    for item, targets in BUILTIN_APPS.items():
+        if item and len(item) >= 2 and (item in key or key in item):
+            resolved = _resolve_targets(targets)
+            if resolved:
+                return resolved
+    installed = _installed_apps()
+    if key in installed:
+        return installed[key]
+    for item, targets in installed.items():
+        if len(item) >= 2 and (item in key or key in item):
             return targets
     # 常见安装目录一层扫描，只匹配名字相近的 exe，绝不执行任意命令。
     roots = []
@@ -253,21 +413,33 @@ def _launch(targets):
 def execute(text, cfg=None, dry_run=False):
     """返回 (是否执行, 给用户看的提示)。未识别的命令返回 (False, '')。"""
     plan = interpret(text, cfg)
+    _log("interpret", raw=text, plan=plan, dry_run=dry_run)
     if plan is None:
         return False, ""
     if plan["kind"] == "deny":
+        _log("denied", raw=text)
         return False, plan["message"]
     if plan["kind"] == "url":
         if not dry_run:
-            webbrowser.open(plan["url"], new=2)
+            try:
+                webbrowser.open(plan["url"], new=2)
+            except Exception:
+                try:
+                    os.startfile(plan["url"]) if os.name == "nt" else None
+                except Exception as exc:
+                    _log("url_open_failed", url=plan["url"], error=repr(exc))
+        _log("url", raw=text, url=plan["url"])
         return True, plan["message"]
     targets = plan.get("targets")
     if not targets:
+        _log("not_found", raw=text, name=plan["name"])
         return False, "没找到「%s」，可以告诉我它的安装路径" % plan["name"]
     if not dry_run:
         try:
             _launch(targets)
+            _log("launched", raw=text, name=plan["name"], targets=targets)
         except Exception as e:
+            _log("launch_failed", raw=text, name=plan["name"], error=repr(e))
             return False, "打开「%s」失败：%s" % (plan["name"], type(e).__name__)
     return True, "已打开" + plan["name"]
 

@@ -2757,10 +2757,20 @@ class PetWindow(QWidget):
 
     def _voice_action(self,text):
         """语音识别文本 → 白名单本机操作；未命中返回 None，交回 AI 正常回答。"""
-        if not self.cfg.get("voice_actions",{}).get("enabled",True):return None
+        if not self.cfg.get("voice_actions",{}).get("enabled",True):
+            try:voice_actions._log("callback_disabled",raw=text)
+            except Exception:pass
+            return None
         import voice_actions
-        result=voice_actions.execute(text,self.cfg)
-        return result if result[1] else None
+        try:
+            voice_actions._log("callback",raw=text)
+            result=voice_actions.execute(text,self.cfg)
+            voice_actions._log("callback_result",raw=text,result=result)
+            return result if result[1] else None
+        except Exception as exc:
+            try:voice_actions._log("callback_error",raw=text,error=repr(exc))
+            except Exception:pass
+            return None
 
     def _toggle_voice_actions(self,checked):
         self.cfg.setdefault("voice_actions",{})["enabled"]=bool(checked)
