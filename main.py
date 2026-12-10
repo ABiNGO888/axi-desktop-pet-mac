@@ -2777,6 +2777,33 @@ class PetWindow(QWidget):
             "• 打开微信 / 打开 Chrome（可在 voice_actions.apps 增加程序）\n\n"
             "关机、重启、删除、结束进程等危险操作会被拒绝。")
 
+    def _toggle_asr_precision(self,checked):
+        """高精度 fp32（更准、多占约 700MB）/ 快速 int8（省内存）。下次对话生效。"""
+        import local_ai
+        self.cfg.setdefault("local_ai",{})["asr_model"]="auto" if checked else "int8"
+        save_config(self.cfg)
+        try:local_ai.recognizer.cache_clear()
+        except Exception:pass
+        label="高精度語音辨識（更準）" if checked else "快速語音辨識（省記憶體）"
+        if self.tray is not None:
+            try:self.tray.showMessage(VERSION_LABEL,label+" · 下次對話生效",QSystemTrayIcon.Information,3000)
+            except Exception:pass
+            self.tray.setContextMenu(self._tray_menu())
+
+    def _show_asr_status(self):
+        from PySide6.QtWidgets import QMessageBox
+        import local_ai
+        label=local_ai.asr_label()
+        desc={"fp32":"高精度（非量化，約 900MB，中文最準）",
+              "int8":"快速（int8 量化，較省記憶體）",
+              "none":"未安裝"}.get(label,label)
+        pref=self.cfg.get("local_ai",{}).get("asr_model","auto")
+        want={"auto":"自動（優先高精度）","int8":"快速（int8）"}.get(pref,str(pref))
+        QMessageBox.information(self,VERSION_LABEL+" · 語音辨識模型",
+            "目前使用："+desc+"\n偏好設定："+want+"\n\n"
+            "在高精度模式下，若模型尚未安裝，下次啟動會自動下載（約 900MB）。\n"
+            "辨识不清時可先噴「阿西阿西」喚醒，靠近麥克風、減低環境噪音後再說一次。")
+
     def _show_local_wake_status(self):
         from PySide6.QtWidgets import QMessageBox
         if not self.cfg.get("local_wake",{}).get("enabled",True):
@@ -3130,6 +3157,11 @@ class PetWindow(QWidget):
         if len(self._characters.entries)==1:ip.addAction('其他 IP 尚未加入').setEnabled(False)
         settings=menu.addMenu('設定')
         action(settings,'本地 AI 對話 / 設定',self.open_ai_settings)
+        asr=settings.addMenu('語音辨識精度')
+        a=asr.addAction('高精度（更準，約多用 700MB 記憶體）');a.setCheckable(True)
+        a.setChecked(self.cfg.get('local_ai',{}).get('asr_model','auto')!='int8')
+        a.toggled.connect(self._toggle_asr_precision)
+        action(asr,'目前使用哪個模型？',self._show_asr_status)
         action(settings,'語音喚醒狀態 / 麥克風檢查',self._show_local_wake_status)
         action(settings,'語音操作指令說明',self._show_voice_actions_help)
         action(settings,'最近網路搜尋來源',self._show_web_sources)

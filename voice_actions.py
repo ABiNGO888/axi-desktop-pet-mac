@@ -22,6 +22,28 @@ DENY_WORDS = (
 )
 VERBS = ("帮我打开", "幫我打開", "打开", "打開", "开启", "開啟", "启动", "啟動", "运行", "運行")
 
+# 语音识别在降质/小声输入下的常见同音近音误写。仅在"打开…"句式内做整句替换，
+# 替换结果仍必须命中下方内置白名单或 config 白名单，不改变安全边界。
+# 格式：(易错写法, 正确写法)；长词在前，避免子串先命中。
+ASR_TYPO_FIX = (
+    ("记算器", "计算器"), ("计算机", "计算器"), ("计箅器", "计算器"),
+    ("记事薄", "记事本"), ("记录本", "记事本"),
+    ("人物管理", "任务管理"), ("认务管理", "任务管理"),
+    ("白度", "百度"), ("百渡", "百度"),
+    ("逼站", "b站"), ("笔站", "b站"), ("B站", "b站"),
+    ("维信", "微信"), ("威信", "微信"), ("微言", "微信"),
+    ("芝乎", "知乎"), ("扣扣", "qq"),
+    ("设订", "设置"), ("设定", "设置"), ("開起", "开启"), ("开起", "开启"),
+)
+
+
+def _fix_typos(n):
+    """在规范化文本上纠正高频同音错字；只影响白名单匹配，不执行命令。"""
+    for wrong, right in ASR_TYPO_FIX:
+        if wrong.lower() in n:
+            n = n.replace(wrong.lower(), right.lower())
+    return n
+
 SITES = {
     "百度": "https://www.baidu.com", "baidu": "https://www.baidu.com",
     "谷歌": "https://www.google.com", "google": "https://www.google.com",
@@ -50,7 +72,7 @@ BUILTIN_APPS = {
                r"C:\Program Files\Tencent\QQMusic\QQMusic.exe"],
     "网易云音乐": [r"C:\Program Files\NetEase\CloudMusic\cloudmusic.exe"],
     "cloudmusic": [r"C:\Program Files\NetEase\CloudMusic\cloudmusic.exe"],
-    "飞书": [r"C:\Users\<用户名>\AppData\Local\Feishu\Feishu.exe",
+    "飞书": [r"C:\Users\Administrator.DESKTOP-VBCVPMR\AppData\Local\Feishu\Feishu.exe",
              r"C:\Program Files\Feishu\Feishu.exe",
              r"C:\Program Files (x86)\Feishu\Feishu.exe"],
     "chrome": [r"C:\Program Files\Google\Chrome\Application\chrome.exe",
@@ -58,7 +80,7 @@ BUILTIN_APPS = {
     "edge": [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
              r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"],
     "steam": [r"D:\soft\STEAM\steam.exe"],
-    "豆包": [r"C:\Users\<用户名>\AppData\Local\Doubao\Application\Doubao.exe"],
+    "豆包": [r"C:\Users\Administrator.DESKTOP-VBCVPMR\AppData\Local\Doubao\Application\Doubao.exe"],
     "workbuddy": [r"C:\Program Files\WorkBuddy\WorkBuddy.exe"],
 }
 
@@ -96,6 +118,8 @@ def interpret(text, cfg=None):
         return None
     if any(word in n for word in DENY_WORDS):
         return {"kind": "deny", "message": "这个操作我不能直接执行哦"}
+    # 先纠正识别错字，再做动词判定与白名单匹配；危险词检查已在纠错前完成。
+    n = _fix_typos(n)
     if not any(verb in n for verb in VERBS):
         return None
 

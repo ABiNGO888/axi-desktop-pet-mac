@@ -1,15 +1,20 @@
 """Explicit first-run setup only. No runtime model downloads; daily lookups are separate."""
 import json, os, shutil, subprocess, sys, tarfile, tempfile, time, urllib.request
 from pathlib import Path
-from local_ai import ASR_NAME,TTS_NAME,BASE,model_name,installed_models
+from local_ai import ASR_NAME,ASR_FP32_NAME,TTS_NAME,BASE,model_name,installed_models
 from local_wake import MODEL_NAME,model_files
 ROOT=BASE/'models'
 URL='https://github.com/k2-fsa/sherpa-onnx/releases/download/'
 PACKAGES=[('kws-models',MODEL_NAME),('asr-models',ASR_NAME),('tts-models',TTS_NAME)]
+# 非量化 SenseVoice：可选增强包，下载失败不影响安装（运行时自动回退 int8）。
+ASR_FP32_PACKAGE=('asr-models',ASR_FP32_NAME)
+FP32_FILES=('model.onnx','tokens.txt')
 
 def ready(name,root):
     try:
         if name==MODEL_NAME:model_files(root);return True
+        if name==ASR_FP32_NAME:
+            return all((root/f).is_file() and (root/f).stat().st_size>0 for f in FP32_FILES)
         files=('model.int8.onnx','tokens.txt') if name==ASR_NAME else ('model.onnx','tokens.txt','lexicon.txt')
         return all((root/f).is_file() and (root/f).stat().st_size>0 for f in files)
     except Exception:return False
@@ -118,6 +123,7 @@ def reuse_nearby_models():
 
 def main():
     cfg=json.loads((BASE/'config.json').read_text(encoding='utf-8'));model=model_name(cfg)
+    if '--no-fp32-asr' in sys.argv:cfg.setdefault('local_ai',{})['asr_model']='int8'
     cli=ollama_cli()
     try:models=installed_models()
     except Exception:
@@ -140,6 +146,13 @@ def main():
         subprocess.run([cli,'pull',model],check=True,env=dict(os.environ,OLLAMA_HOST='127.0.0.1:11434',OLLAMA_NO_CLOUD='1'))
     reuse_nearby_models()
     for group,name in PACKAGES:download(group,name)
+    # 高精度语音识别模型：默认尝试；可用 --no-fp32-asr 跳过（约 900MB）。
+    fp32_cfg=json.loads((BASE/'config.json').read_text(encoding='utf-8')).get('local_ai',{}).get('asr_model','auto')
+    if fp32_cfg!='int8' and not ready(ASR_FP32_NAME,ROOT/ASR_FP32_NAME):
+        print('下载高精度语音识别模型（约 900MB，失败会自动用现有模型）…',flush=True)
+        try:download(*ASR_FP32_PACKAGE)
+        except Exception as e:
+            print('高精度模型下载失败，将继续使用已安装的识别模型：'+str(e)[:120],flush=True)
     print('本地模型文件已准备。之后可断网运行。');return 0
 
 if __name__=='__main__':

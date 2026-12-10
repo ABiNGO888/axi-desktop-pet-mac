@@ -12,6 +12,9 @@ from language_policy import LanguageSession, valid_reply, localize, language_tag
 
 BASE=Path(__file__).resolve().parent
 ASR_NAME='sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17'
+# 非量化 fp32：同样的 SenseVoice 架构，中文错字率明显低于 int8（约 9% -> 6%），
+# 代价是模型 ~900MB / 内存多一些。存在则优先用，缺失时自动回退 int8。
+ASR_FP32_NAME='sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17'
 TTS_NAME='vits-melo-tts-zh_en'
 MODELS=('qwen2.5:0.5b','qwen2.5:1.5b')
 PERSONA=(BASE/'axi_persona.txt').read_text(encoding='utf-8').strip()
@@ -64,13 +67,45 @@ def chat(history,text,model=MODELS[0],lookup_settings=None,*,language="zh",langu
     history.extend([{'role':'user','content':text[:500]},{'role':'assistant','content':reply}]); del history[:-6]
     return reply
 
-@lru_cache(maxsize=2)
-def recognizer(language="zh"):
+def _asr_pref():
+    """从 config.json 读取用户偏好（auto=优先高精度 / int8=省内存）。"""
+    try:
+        return json.loads((BASE/'config.json').read_text(encoding='utf-8')).get('local_ai',{}).get('asr_model','auto')
+    except Exception:
+        return 'auto'
+
+def _asr_choice(cfg=None):
+    """返回 (目录, 模型文件名, 标识)；fp32 优先，缺失/加载失败回退 int8。"""
+    pref=(cfg or {}).get('local_ai',{}).get('asr_model',_asr_pref()) if isinstance(cfg,dict) else _asr_pref()
+    fp=BASE/'models'/ASR_FP32_NAME
+    int8=BASE/'models'/ASR_NAME
+    fp_ok=all((fp/n).is_file() for n in ('model.onnx','tokens.txt'))
+    i8_ok=all((int8/n).is_file() for n in ('model.int8.onnx','tokens.txt'))
+    if pref=='int8' and i8_ok:return int8,'model.int8.onnx','int8'
+    if pref!='int8' and fp_ok:return fp,'model.onnx','fp32'
+    if i8_ok:return int8,'model.int8.onnx','int8'
+    raise LocalError('缺少本地语音识别模型，请退出后运行新版启动脚本。')
+
+def asr_label():
+    try:return _asr_choice()[2]
+    except Exception:return 'none'
+
+@lru_cache(maxsize=4)
+def recognizer(language="zh",_variant='auto',_fallback=False):
     import sherpa_onnx as so
-    p=BASE/'models'/ASR_NAME
-    if not all((p/n).is_file() for n in ('model.int8.onnx','tokens.txt')):raise LocalError('缺少本地语音识别模型，请退出后运行新版启动脚本。')
-    try:return so.OfflineRecognizer.from_sense_voice(model=str(p/'model.int8.onnx'),tokens=str(p/'tokens.txt'),language=language,use_itn=True,num_threads=2,provider='cpu')
-    except Exception as e:raise LocalError('本地语音识别模型加载失败（'+type(e).__name__+'），请检查安装。') from e
+    p,model_file,label=_asr_choice() if _variant=='auto' else (BASE/'models'/(ASR_FP32_NAME if _variant=='fp32' else ASR_NAME),('model.onnx' if _variant=='fp32' else 'model.int8.onnx'),_variant)
+    if not (p/model_file).is_file():
+        if not _fallback:raise LocalError('缺少本地语音识别模型，请退出后运行新版启动脚本。')
+        p=BASE/'models'/ASR_NAME;model_file='model.int8.onnx';label='int8'
+    try:
+        return so.OfflineRecognizer.from_sense_voice(model=str(p/model_file),tokens=str(p/'tokens.txt'),language=language,use_itn=True,num_threads=2,provider='cpu')
+    except Exception as e:
+        if not _fallback and label=='fp32':
+            # 非量化模型加载失败（例如内存不足）时静默回退，保证可用性。
+            q=BASE/'models'/ASR_NAME
+            if all((q/n).is_file() for n in ('model.int8.onnx','tokens.txt')):
+                return recognizer(language,'int8',True)
+        raise LocalError('本地语音识别模型加载失败（'+type(e).__name__+'），请检查安装。') from e
 
 @lru_cache(maxsize=1)
 def synthesizer():
@@ -83,12 +118,35 @@ def synthesizer():
     if not cfg.validate(): raise LocalError('本地音色模型配置无效，请重新运行安装脚本。')
     return so.OfflineTts(cfg)
 
-def transcribe(audio,rate,language="zh",with_language=False):
-    from scipy.signal import resample_poly
+def condition_audio(audio,rate=16000):
+    """录音预处理：去直流 + 高通去低频噪声 + 峰值归一化 + 首尾静音裁剪。
+    麦克风音量偏小是SenseVoice识别变差的首要原因，统一归一到 0.9 峰值。"""
     import math
+    from scipy.signal import resample_poly, butter, sosfiltfilt
+    a=np.asarray(audio,dtype=np.float32)
     if rate!=16000:
-        d=math.gcd(rate,16000); audio=resample_poly(audio,16000//d,rate//d).astype(np.float32)
-    r=recognizer(language); s=r.create_stream(); s.accept_waveform(16000,audio); r.decode_stream(s)
+        d=math.gcd(rate,16000); a=resample_poly(a,16000//d,rate//d).astype(np.float32)
+    if a.size<800:return a
+    # 80Hz 高通：去掉直流偏移、空调/电流/桌面震动等低频噪声（人声基频 >80Hz）。
+    sos=butter(4,80,'highpass',fs=16000,output='sos')
+    try:a=sosfiltfilt(sos,a).astype(np.float32)
+    except Exception:pass
+    peak=float(np.max(np.abs(a))) if a.size else 0.
+    if peak<=1e-6:return a
+    if peak<0.95:a=a*(0.9/peak)          # 无论说得多小声，都拉到统一幅度
+    # 首尾静音裁剪：保留核心话段，减少静音引入的幻觉文本。
+    win=320                              # 20ms
+    frames=[float(np.sqrt(np.mean(a[i:i+win]**2))) for i in range(0,len(a)-win+1,win)]
+    gate=max(0.008,max(frames)*0.10) if frames else 0.
+    idx=[i for i,v in enumerate(frames) if v>=gate]
+    if idx:
+        lo=max(0,(idx[0]*win)-320);hi=min(len(a),(idx[-1]+1)*win+320)
+        if hi-lo>=1600:a=a[lo:hi]
+    return np.clip(a,-1.,1.).astype(np.float32)
+
+def transcribe(audio,rate,language="zh",with_language=False,variant='auto'):
+    a=condition_audio(audio,rate)
+    r=recognizer(language,variant); s=r.create_stream(); s.accept_waveform(16000,a); r.decode_stream(s)
     raw=s.result.text
     tag=language_tag(getattr(s.result,'lang',''))
     if not tag:
@@ -97,27 +155,28 @@ def transcribe(audio,rate,language="zh",with_language=False):
     return (text,tag) if with_language else text
 
 def capture(stop,wait=15,max_phrase=12,threshold=.006):
-    """Energy endpoint, pre-roll, bounded memory; mic closed during inference/playback."""
+    """Energy endpoint, pre-roll, bounded memory; mic closed during inference/playback.
+    门控：噪声底用中位数估计，门限 = max(配置下限, 噪声*3)，低音量说话仍灵敏；
+    连续 2 块超门限才起音，避免单个键盘/咳嗽声被当语音。"""
     import sounddevice as sd
     from collections import deque
     try: sd.check_input_settings(channels=1,dtype='float32',samplerate=16000); rate=16000
     except Exception: rate=int(sd.query_devices(kind='input')['default_samplerate'])
-    q=queue.Queue(maxsize=40); pre=deque(maxlen=9); chunks=[]; onset=None; last=None; quiet=deque(maxlen=30); loud_blocks=0
+    q=queue.Queue(maxsize=40); pre=deque(maxlen=9); chunks=[]; onset=None; last=None; quiet=deque(maxlen=60); loud_blocks=0
     def callback(data,frames,timing,status):
         try:q.put_nowait(data[:,0].copy())
         except queue.Full: pass
-    start=time.monotonic()
+    start=time.monotonic(); floor=max(.002,float(threshold))
     with sd.InputStream(samplerate=rate,channels=1,dtype='float32',blocksize=int(rate*.05),callback=callback):
         while not stop.is_set():
             now=time.monotonic()
             if onset is None and now-start>=wait: break
-            if onset is not None and (now-onset>=max_phrase or now-last>=.60): break
+            if onset is not None and (now-onset>=max_phrase or now-last>=.70): break
             try: x=q.get(timeout=.1)
             except queue.Empty: continue
             rms=float(np.sqrt(np.mean(x*x)))
-            # Use the configured floor plus a bounded background estimate; never raise above 3x floor.
-            noise=float(np.percentile(quiet,25)) if len(quiet)>=5 else 0.
-            gate=max(threshold,min(threshold*3,noise*2.2))
+            noise=float(np.median(quiet)) if len(quiet)>=8 else 0.
+            gate=max(floor,noise*3.0)
             loud=rms>=gate
             if onset is None:
                 pre.append(x)
