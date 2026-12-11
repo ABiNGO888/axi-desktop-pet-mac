@@ -941,7 +941,7 @@
     "note_color": "#2E3827",
     "apps": [],
     "title_keywords": [],
-    "nod_px": 9.0,
+    "nod_px": 11.0,
     "blink_hold": [
       0.8,
       1.6
@@ -949,7 +949,7 @@
     "audio_enabled": true,
     "audio_threshold": 0.004,
     "nod_seconds": 0.68,
-    "nod_up_ratio": 0.35,
+    "nod_up_ratio": 0.15,
     "neck_patch": false,
     "neck_src_top": 0.41,
     "neck_src_bottom": 0.62,
