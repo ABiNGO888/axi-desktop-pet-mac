@@ -715,7 +715,7 @@
     "flip_speed": 2.2
   },
   "head_file": "assets/body/head.png",
-  "body_headless_file": "assets/body/body_headless.png",
+  "body_headless_file": "assets/body/body_headless_clean.png",
   "lean": {
     "mouse_deg": -6.5,
     "speed": 0.14,
