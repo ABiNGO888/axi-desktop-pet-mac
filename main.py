@@ -223,6 +223,7 @@ class PetWindow(QWidget):
         self.music_active = False
         self.music_t = 0.0
         self.music_phase = 0.0
+        self.music_nod_phase = 0.0
         self.music_since = 0.0
         self.music_note_until = 0.0
         self.next_music_note = time.time() + 3.0
@@ -1023,101 +1024,14 @@ class PetWindow(QWidget):
         dy = float(self.body_bob)
         if self.music_t > 0.0:
             mc = self.cfg.get("music_dance", {})
-            amp = float(mc.get("sway_px", 7.0)) / max(.01, self.person_scale)
-            dx += self.music_t * math.sin(self.music_phase) * amp
-            dy += self.music_t * (1.0 - math.cos(self.music_phase * 2.0)) * amp * 0.16
-        return dx, dy
-
-    def _lean_transform(self):
-        # Only the head/neck use this rigid translation. The torso itself is skinned.
-        dx,dy=self._body_delta()
-        return QTransform.fromTranslate(dx,dy)
-
-    def _lean_map(self,x,y):
-        dx,dy=self._body_delta();rc=self.cfg.get("rig",{})
-        return rig.body_point(x,y,self.body_h or self.height(),dx,dy,rc.get("neck_y",.43),rc.get("seat_y",.79))
-
-    def _deform_window(self,x,y):
-        bx,by=self._inv_scale_pt(x,y)
-        return self._scale_pt_win(*self._lean_map(bx,by))
-
-    def _texture(self,pm,key):
-        # Cache decoded textures; invalidate at zoom/pose reload by cacheKey.
-        k=(key,pm.cacheKey())
-        if k not in self._rig_cache:
-            im=pm.toImage().convertToFormat(QImage.Format_RGBA8888_Premultiplied)
-            buf=np.frombuffer(im.constBits(),dtype=np.uint8).reshape(im.height(),im.bytesPerLine())
-            arr=buf[:,:im.width()*4].reshape(im.height(),im.width(),4).copy()
-            # Only keep latest size of each texture.
-            for old in list(self._rig_cache):
-                if old[0]==key: del self._rig_cache[old]
-            self._rig_cache[k]=(arr,rig.row_centers(arr) if key.startswith("arm") else None)
-        return self._rig_cache[k]
-
-    @staticmethod
-    def _rig_image(arr):
-        arr=np.ascontiguousarray(arr,dtype=np.uint8)
-        h,w=arr.shape[:2]
-        return QImage(arr.data,w,h,arr.strides[0],QImage.Format_RGBA8888_Premultiplied).copy()
-
-    def _draw_deformed_body(self,p,pm):
-        x=(self._content_width()-pm.width())//2
-        dx,dy=self._body_delta(); rc=self.cfg.get("rig",{})
-        if abs(dx)+abs(dy)<.05:
-            p.drawPixmap(x,0,pm); return
-        src,_=self._texture(pm,"torso")
-        out=rig.warp_body(src,dx,dy,rc.get("neck_y",.43),rc.get("seat_y",.79))
-        p.drawImage(QPointF(x,0),self._rig_image(out))
-
-    def _head_map(self, x, y):
-        """身体图坐标 -> 当前头部姿态（含头旋转与整体倾斜）；返回 (x, y, 缩放)。"""
-        tr = getattr(self, "_head_tr", None)
-        scl = 1.0
-        if tr is not None:
-            pt = tr.map(QPointF(x, y))
-            x, y = pt.x(), pt.y()
-            scl = math.hypot(tr.m11(), tr.m12())
-        dx, dy = self._body_delta()
-        return x+dx, y+dy, scl
-
-    def _draw_neck(self, p):
-        """脖子补丁：垫在头下面，头左右晃动时背后始终是身体色，不会漏出背景。"""
-        pm = getattr(self, "neck_pm", None)
-        if pm is None or pm.isNull():
-            return
-        y0 = self.cfg.get("neck_patch_top", 0.360) * (self.body_h or self.height())
-        x = (self._content_width() - pm.width()) // 2
-        p.drawPixmap(int(round(x)), int(round(y0)), pm)
-
-    def _draw_head(self, p):
-        """头部绕脖子（底边固定）左右转：顶边横移+压缩，形成透视梯形。"""
-        pm = self.head_pm
-        lc = self.cfg.get("lip", {})
-        # 控鼠吐舌时默认保留完整头图：这样下巴线/嘴线不会整段消失。
-        # 只有明确开启 use_nomouth_when_tongue 时，才切到无嘴版本头图。
-        if (lc.get("enabled", False) and self.head_nomouth_pm is not None
-                and self._tongue_visible()
-                and lc.get("use_nomouth_when_tongue", False)):
-            pm = self.head_nomouth_pm
-        if pm is None or pm.isNull():
-            return
-        yaw = self.head_yaw
-        theta = yaw * math.radians(16.0)
-        st = math.sin(theta)
-        sx = 0.88 + 0.12 * math.cos(theta)        # 侧转压缩到 0.88
-        w0, h0 = float(pm.width()), float(pm.height())
-        dx_top = st * w0 * 0.068                  # 顶边横移
-        t = abs(st) * w0 * 0.045                  # 顶边内收
-        cx_t = w0 / 2.0 + dx_top
-        top = 0.0
-        # 虚拟底边略低于图像底，让下巴线也跟着头一起动，避免"头动下巴不动"的撕裂感
-        bot = h0 * 1.05
-        if self.music_t > 0.0:
-            mc = self.cfg.get("music_dance", {})
-            # 只向下点头并略微压低，盖住身体图顶部的领口接缝；底边固定，不拉伸出破面。
-            nod = 0.5 - 0.5 * math.cos(self.music_phase)
-            amp = float(mc.get("nod_px", 5.0)) * max(.1, self.scale)
-            top += self.music_t * (nod + float(mc.get("nod_cover", 0.35))) * amp
+            # 真实上下点头：顶边和底边同移（整头平移，不变形）。
+            # 头底与身体领口只有约 2% 高度的重叠余量，向上幅度必须限制在余量内，否则露缝。
+            nod = math.sin(self.music_nod_phase)
+            amp = float(mc.get("nod_px", 7.0)) * max(.1, self.scale)
+            up_amp = min(amp, h0 * float(mc.get("nod_up_ratio", 0.015)))
+            wave = nod * (up_amp if nod < 0 else amp)
+            top += self.music_t * wave
+            bot += self.music_t * wave
         src_q = QPolygonF([QPointF(0, 0), QPointF(w0, 0), QPointF(w0, h0), QPointF(0, h0)])
         dst_q = QPolygonF([QPointF(cx_t - w0 * sx / 2 + t, top),
                            QPointF(cx_t + w0 * sx / 2 - t, top),
@@ -2688,6 +2602,9 @@ class PetWindow(QWidget):
         if self.music_t <= 0.0:
             return
         self.music_phase += dt * (2.0 * math.pi / max(0.4, float(cfg.get("sway_seconds", 1.7))))
+        # 点头用独立节拍（可与左右摇摆错开），频率更高一点更像跟着节奏。
+        nod_period = float(cfg.get("nod_seconds", 0.9))
+        self.music_nod_phase += dt * (2.0 * math.pi / max(0.3, nod_period))
         if now >= self.next_music_blink:
             gap = random.uniform(*cfg.get("blink_interval", [2.2, 5.0]))
             self.next_music_blink = now + gap
