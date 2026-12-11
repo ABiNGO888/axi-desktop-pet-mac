@@ -921,8 +921,8 @@
   "music_dance": {
     "enabled": true,
     "mode": "auto",
-    "hold_seconds": 1.5,
-    "release_seconds": 4.0,
+    "hold_seconds": 1.0,
+    "release_seconds": 1.5,
     "require_cpu": true,
     "cpu_threshold": 0.002,
     "sway_px": 7.0,
@@ -940,10 +940,13 @@
     "note_color": "#2E3827",
     "apps": [],
     "title_keywords": [],
-    "nod_px": 6.0,
+    "nod_px": 5.0,
     "blink_hold": [
       0.8,
       1.6
-    ]
+    ],
+    "audio_enabled": true,
+    "audio_threshold": 0.004,
+    "nod_cover": 0.35
   }
 }

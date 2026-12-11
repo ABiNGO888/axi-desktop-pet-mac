@@ -1112,14 +1112,12 @@ class PetWindow(QWidget):
         top = 0.0
         # 虚拟底边略低于图像底，让下巴线也跟着头一起动，避免"头动下巴不动"的撕裂感
         bot = h0 * 1.05
-        # 听音乐时跟着节奏点头：底边（脖子）基本固定，顶边上下起伏。
         if self.music_t > 0.0:
             mc = self.cfg.get("music_dance", {})
-            nod = math.sin(self.music_phase * 1.0 + 0.9)
-            amp = float(mc.get("nod_px", 6.0)) * max(.1, self.scale)
-            shift = self.music_t * nod * amp
-            top += shift
-            bot += shift * 0.18
+            # 只向下点头并略微压低，盖住身体图顶部的领口接缝；底边固定，不拉伸出破面。
+            nod = 0.5 - 0.5 * math.cos(self.music_phase)
+            amp = float(mc.get("nod_px", 5.0)) * max(.1, self.scale)
+            top += self.music_t * (nod + float(mc.get("nod_cover", 0.35))) * amp
         src_q = QPolygonF([QPointF(0, 0), QPointF(w0, 0), QPointF(w0, h0), QPointF(0, h0)])
         dst_q = QPolygonF([QPointF(cx_t - w0 * sx / 2 + t, top),
                            QPointF(cx_t + w0 * sx / 2 - t, top),
@@ -2658,7 +2656,7 @@ class PetWindow(QWidget):
             self._music_test_until = now + 12.
         force = now < self._music_test_until
         detected = bool(self.music_detector.update(time.monotonic())) or force
-        quiet = (self.current == "idle" and self.drag_pos is None and self._head_press is None
+        quiet = (self.current in ("idle", "mouse") and self.drag_pos is None and self._head_press is None
                  and self.sign_state == "hidden" and not self._chat_focus()
                  and not self._queued_wake and not getattr(self, "_ai_open", False)
                  and getattr(self, "_delete_pose", None) is None
@@ -2666,6 +2664,18 @@ class PetWindow(QWidget):
                  and self._playback.cue is None)
         active = force or (detected and quiet and bool(cfg.get("enabled", True))
                            and not self.settings.get("paused", False))
+        diag = (active, bool(detected), self.current, bool(self._chat_focus()),
+                self.sign_state, bool(self._playback.cue))
+        if diag != getattr(self, "_music_diag", None):
+            self._music_diag = diag
+            try:
+                with open(os.path.join(BASE_DIR, "music_detect.log"), "a", encoding="utf-8") as _f:
+                    _f.write("%s active=%s detected=%s current=%s chat=%s sign=%s speech=%s reason=%s\n" %
+                             (time.strftime("%H:%M:%S"), active, detected, self.current,
+                              diag[3], diag[4], diag[5],
+                              getattr(self.music_detector, "reason", "")))
+            except Exception:
+                pass
         if active and not self.music_active:
             self.music_since = now
             self.next_music_note = min(self.next_music_note, now + 0.35)

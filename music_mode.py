@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """音乐播放检测。
 
-只做「是不是正在放音乐」的判断，不碰音频内容：
-1. Windows 下扫描已安装的播放器进程（QQ音乐 / 网易云 / Spotify / iTunes ...）；
-2. 用进程的 CPU 时间增量区分「播放中」和「开着但暂停」；
-3. 浏览器页面（YouTube / B站 / 网页播放器）用窗口标题关键词补充识别。
+优先用 Windows 音频会话（系统混音器的每进程输出电平）判断「现在真的有声音在放」：
+- 读的是程序输出电平，不是麦克风，不需要录音权限；
+- 音乐暂停 / 停止后电平归零，动画会立刻退出；
+- 桌宠自己的 TTS 语音按 PID 排除，不会误触发。
 
-没有 psutil 时退化为 tasklist 进程名扫描（只判断是否开着播放器）。
+音频会话不可用时退化为进程 CPU + 窗口标题判断。
 """
 import os
 import subprocess
@@ -16,6 +16,12 @@ try:
     import psutil
 except ImportError:
     psutil = None
+
+try:
+    from pycaw.pycaw import AudioUtilities, IAudioMeterInformation
+except Exception:
+    AudioUtilities = None
+    IAudioMeterInformation = None
 
 PLAYER_NAMES = (
     "qqmusic", "cloudmusic", "spotify", "itunes", "foobar2000", "foobar",
@@ -60,8 +66,11 @@ class MusicDetector:
         cfg = cfg or {}
         self.enabled = bool(cfg.get("enabled", True))
         self.mode = str(cfg.get("mode", "auto")).lower()
-        self.hold = max(0.2, float(cfg.get("hold_seconds", 1.5)))
-        self.release = max(0.2, float(cfg.get("release_seconds", 4.0)))
+        self.hold = max(0.2, float(cfg.get("hold_seconds", 1.0)))
+        self.release = max(0.2, float(cfg.get("release_seconds", 1.5)))
+        self.audio_enabled = bool(cfg.get("audio_enabled", True))
+        self.audio_threshold = max(0.0005, float(cfg.get("audio_threshold", 0.004)))
+        self._audio_failed = False
         self.cpu_threshold = max(0.0, float(cfg.get("cpu_threshold", 0.002)))
         self.require_cpu = bool(cfg.get("require_cpu", True))
         self.extra_apps = tuple(_norm(x) for x in (cfg.get("apps") or []) if x)
@@ -72,6 +81,31 @@ class MusicDetector:
         self._off_since = None
         self.playing = False
         self.reason = "idle"
+
+    def _audio_levels(self):
+        """返回 [(pid, 输出电平), ...]；只读系统混音器，不录音。失败返回 None。"""
+        if AudioUtilities is None or self._audio_failed:
+            return None
+        try:
+            out = []
+            me = os.getpid()
+            for sess in AudioUtilities.GetAllSessions():
+                pid = int(getattr(sess, "ProcessId", 0) or 0)
+                if not pid or pid == me:      # 排除桌宠自己（TTS 语音）
+                    continue
+                try:
+                    if int(getattr(sess, "State", 0)) != 1:   # ACTIVE
+                        continue
+                    meter = sess._ctl.QueryInterface(IAudioMeterInformation)
+                    peak = float(meter.GetPeakValue())
+                except Exception:
+                    continue
+                if peak > 0.0:
+                    out.append((pid, peak))
+            return out
+        except Exception:
+            self._audio_failed = True
+            return None
 
     def reset(self):
         self._cpu_base.clear()
@@ -92,61 +126,78 @@ class MusicDetector:
         elapsed = max(0.05, now - self._last)
         self._last = now
 
-        candidates = {}
-        titles = ()
-        if psutil is not None:
-            try:
-                for proc in psutil.process_iter(["pid", "name"]):
-                    name = _norm(proc.info.get("name"))
-                    if self._hit_name(name):
-                        candidates[proc.info["pid"]] = proc
-            except Exception:
-                candidates = {}
-        else:
-            try:
-                out = subprocess.run(["tasklist", "/FO", "CSV", "/NH"],
-                                     capture_output=True, timeout=2)
-                text = out.stdout.decode("gbk", "ignore")
-                for line in text.splitlines():
-                    name = _norm(line.split('","')[0].strip('"'))
-                    if self._hit_name(name):
-                        candidates[hash(name)] = name
-            except Exception:
-                pass
-
-        cpu = 0.0
-        if psutil is not None and candidates:
-            current = {}
-            for pid, proc in candidates.items():
-                try:
-                    t = proc.cpu_times()
-                    current[pid] = t.user + t.system
-                except Exception:
-                    continue
-            for pid, value in current.items():
-                if pid in self._cpu_base:
-                    cpu += max(0.0, value - self._cpu_base[pid]) / elapsed
-            self._cpu_base = current
-
         active = False
         reason = "idle"
-        if candidates:
-            if not self.require_cpu or self.mode == "apps" or cpu >= self.cpu_threshold:
-                active = True
-                reason = "app cpu=%.4f" % cpu
-            else:
-                reason = "app idle cpu=%.4f" % cpu
 
-        if self.mode in ("auto", "title") and not active:
-            titles = _window_titles()
-            for title in titles:
-                low = _norm(title)
-                if any(k in low for k in TITLE_MUTE):
-                    continue
-                if any(k in low for k in self.extra_titles) or any(k in low for k in TITLE_HINTS):
+        # 首选：系统音频会话电平。音乐一停，电平归零，动画马上退出。
+        levels = None
+        if self.audio_enabled and self.mode not in ("apps", "off"):
+            levels = self._audio_levels()
+        if levels is not None:
+            loud = [(pid, peak) for pid, peak in levels if peak >= self.audio_threshold]
+            if loud:
+                pid, peak = max(loud, key=lambda item: item[1])
+                active = True
+                try:
+                    pname = psutil.Process(pid).name() if psutil and pid else "?"
+                except Exception:
+                    pname = "?"
+                reason = "audio %s(pid=%s) peak=%.4f" % (pname, pid, peak)
+            else:
+                reason = "audio silent peak=%.4f" % max([p for _, p in levels] or [0.0])
+        else:
+            # 回退：没有音频会话接口时，用进程 CPU + 窗口标题（旧逻辑）。
+            candidates = {}
+            if psutil is not None:
+                try:
+                    for proc in psutil.process_iter(["pid", "name"]):
+                        name = _norm(proc.info.get("name"))
+                        if self._hit_name(name):
+                            candidates[proc.info["pid"]] = proc
+                except Exception:
+                    candidates = {}
+            else:
+                try:
+                    out = subprocess.run(["tasklist", "/FO", "CSV", "/NH"],
+                                         capture_output=True, timeout=2)
+                    text = out.stdout.decode("gbk", "ignore")
+                    for line in text.splitlines():
+                        name = _norm(line.split('","')[0].strip('"'))
+                        if self._hit_name(name):
+                            candidates[hash(name)] = name
+                except Exception:
+                    pass
+
+            cpu = 0.0
+            if psutil is not None and candidates:
+                current = {}
+                for pid, proc in candidates.items():
+                    try:
+                        t = proc.cpu_times()
+                        current[pid] = t.user + t.system
+                    except Exception:
+                        continue
+                for pid, value in current.items():
+                    if pid in self._cpu_base:
+                        cpu += max(0.0, value - self._cpu_base[pid]) / elapsed
+                self._cpu_base = current
+
+            if candidates:
+                if not self.require_cpu or self.mode == "apps" or cpu >= self.cpu_threshold:
                     active = True
-                    reason = "title " + title[:40]
-                    break
+                    reason = "app cpu=%.4f" % cpu
+                else:
+                    reason = "app idle cpu=%.4f" % cpu
+
+            if self.mode in ("auto", "title") and not active:
+                for title in _window_titles():
+                    low = _norm(title)
+                    if any(k in low for k in TITLE_MUTE):
+                        continue
+                    if any(k in low for k in self.extra_titles) or any(k in low for k in TITLE_HINTS):
+                        active = True
+                        reason = "title " + title[:40]
+                        break
 
         # 防抖：开/关都要持续一小段时间，避免切歌瞬间动画抽搐。
         if active:
