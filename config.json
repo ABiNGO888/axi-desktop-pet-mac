@@ -949,7 +949,7 @@
     "audio_enabled": true,
     "audio_threshold": 0.004,
     "nod_seconds": 0.68,
-    "nod_up_ratio": 1.0,
+    "nod_up_ratio": 0.35,
     "neck_patch": false,
     "neck_src_top": 0.41,
     "neck_src_bottom": 0.62,
