@@ -917,5 +917,33 @@
       "剪映": "D:/soft/jianying/JianyingPro/JianyingPro.exe"
     },
     "sites": {}
+  },
+  "music_dance": {
+    "enabled": true,
+    "mode": "auto",
+    "hold_seconds": 1.5,
+    "release_seconds": 4.0,
+    "require_cpu": true,
+    "cpu_threshold": 0.002,
+    "sway_px": 7.0,
+    "sway_seconds": 1.7,
+    "blink_interval": [
+      2.2,
+      5.0
+    ],
+    "note_interval": [
+      3.5,
+      7.0
+    ],
+    "note_hold": 2.4,
+    "note_scale": 0.085,
+    "note_color": "#2E3827",
+    "apps": [],
+    "title_keywords": [],
+    "nod_px": 6.0,
+    "blink_hold": [
+      0.8,
+      1.6
+    ]
   }
 }

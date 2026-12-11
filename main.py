@@ -218,6 +218,16 @@ class PetWindow(QWidget):
         self.next_lid_time = time.time() + random.uniform(4.0, 8.0)
         self.gaze = {"x": 0.0, "y": 0.0}                # 瞳孔朝向 -1..1
         self.next_eye_blink = time.time() + 3.0
+        # 听音乐动画：左右摇摆 + 陶醉闭眼 + 头顶音符
+        self.music_detector = None
+        self.music_active = False
+        self.music_t = 0.0
+        self.music_phase = 0.0
+        self.music_since = 0.0
+        self.music_note_until = 0.0
+        self.next_music_note = time.time() + 3.0
+        self.next_music_blink = time.time() + 2.0
+        self._music_test_until = 0.0
         self.mouse_prop_pos = dict(x=cfg.get("props",{}).get("mouse",{}).get("x",.1), y=cfg.get("props",{}).get("mouse",{}).get("y",.905))
         # 舌头：鼠标一动/按键/滚轮才伸出来按住鼠标，停手后收回
         self.tongue_t = 0.0
@@ -800,6 +810,7 @@ class PetWindow(QWidget):
         self._speech_mouth.step(time.monotonic(),dt)
         self._tick_sign(now)
         self._tick_idle_actions()
+        self._tick_music(now, dt)
         sign_busy=self.sign_state!="hidden"
         focused=self._chat_focus() or sign_busy
         if self.auto_follow or sign_busy:
@@ -874,6 +885,11 @@ class PetWindow(QWidget):
             if now >= self.next_lid_time:
                 self.lid_until = now + random.uniform(*ec.get("lid_duration", [1.2, 2.4]))
                 self.next_lid_time = now + random.uniform(*ec.get("lid_interval", [7.0, 15.0]))
+        # 听音乐时保持清醒、微眯享受，不与打瞌睡/专注斜眼打架
+        if self.music_t > 0.15:
+            self.eye_mode = "normal"
+            self.dozing = False
+            self.idle_accum = 0.
         # 打瞌睡时缓慢呼吸起伏
         if focused and self.current!="type":
             self.eye_mode="normal";self.dozing=False;self.idle_accum=0.
@@ -920,6 +936,8 @@ class PetWindow(QWidget):
             tyaw=0.0 if self.idle_action=="curious" else self._idle_gaze[0]
         elif self.sign_state!="hidden":
             tyaw=0.0
+        if self.music_t > 0.0:
+            tyaw += self.music_t * math.sin(self.music_phase) * 0.32
         tyaw = max(-1.0, min(1.0, tyaw))
         self.head_yaw += (tyaw - self.head_yaw) * min(1.0, 0.16)
 
@@ -1001,7 +1019,14 @@ class PetWindow(QWidget):
     def _body_delta(self):
         rc=self.cfg.get("rig",{})
         # body_lean is now logical pixel displacement at the neck, not degrees.
-        return self.body_lean/max(.01,self.person_scale), float(self.body_bob)
+        dx = self.body_lean/max(.01,self.person_scale)
+        dy = float(self.body_bob)
+        if self.music_t > 0.0:
+            mc = self.cfg.get("music_dance", {})
+            amp = float(mc.get("sway_px", 7.0)) / max(.01, self.person_scale)
+            dx += self.music_t * math.sin(self.music_phase) * amp
+            dy += self.music_t * (1.0 - math.cos(self.music_phase * 2.0)) * amp * 0.16
+        return dx, dy
 
     def _lean_transform(self):
         # Only the head/neck use this rigid translation. The torso itself is skinned.
@@ -1087,6 +1112,14 @@ class PetWindow(QWidget):
         top = 0.0
         # 虚拟底边略低于图像底，让下巴线也跟着头一起动，避免"头动下巴不动"的撕裂感
         bot = h0 * 1.05
+        # 听音乐时跟着节奏点头：底边（脖子）基本固定，顶边上下起伏。
+        if self.music_t > 0.0:
+            mc = self.cfg.get("music_dance", {})
+            nod = math.sin(self.music_phase * 1.0 + 0.9)
+            amp = float(mc.get("nod_px", 6.0)) * max(.1, self.scale)
+            shift = self.music_t * nod * amp
+            top += shift
+            bot += shift * 0.18
         src_q = QPolygonF([QPointF(0, 0), QPointF(w0, 0), QPointF(w0, h0), QPointF(0, h0)])
         dst_q = QPolygonF([QPointF(cx_t - w0 * sx / 2 + t, top),
                            QPointF(cx_t + w0 * sx / 2 - t, top),
@@ -1408,6 +1441,7 @@ class PetWindow(QWidget):
         self._draw_mouth(p)
         self._draw_lip(p)
         self._draw_zzz(p)
+        self._draw_music_note(p)
         p.restore()
         delete_visual.draw(p,self._delete_pose,self._content_width(),self.height())
 
@@ -2381,7 +2415,8 @@ class PetWindow(QWidget):
         blinking = not signing and now < self.eye_blink_until
         squint = sr.squint_weight(self.sign_state,self.sign_t)
         if blinking:
-            cover, tilt = 1.06, 0.0            # 眨眼：眼皮完全盖住眼球，靠弧线表现闭眼
+            # 听音乐陶醉闭眼时盖得更满，避免眼白弧边露出来
+            cover, tilt = (1.26 if self.music_t > 0.1 else 1.06), 0.0
         elif eye_mode == "focus":
             cover, tilt = ec.get("focus_cover", 0.26), ec.get("focus_tilt", 30.0)
         elif eye_mode == "lid":
@@ -2601,6 +2636,58 @@ class PetWindow(QWidget):
         box=QMessageBox(self);box.setWindowTitle('任務通知');box.setTextFormat(Qt.PlainText)
         box.setText('來源：'+event['source']+'\n任務：'+event['title']+'\n狀態：'+event['status']+'\n'+event['summary']);box.exec()
 
+    def _tick_music(self, now, dt):
+        """检测音乐播放，驱动摇摆/陶醉闭眼/音符。只在不打扰用户操作时启用。"""
+        cfg = self.cfg.get("music_dance", {})
+        if self.music_detector is None:
+            try:
+                import music_mode
+                self.music_detector = music_mode.MusicDetector(cfg)
+            except Exception:
+                self.music_detector = False
+        if not self.music_detector:
+            self.music_active = False
+            self.music_t += (0.0 - self.music_t) * min(1.0, dt * 4.0)
+            return
+        test_flag = os.path.join(BASE_DIR, ".axi_music_test")
+        if os.path.exists(test_flag):
+            try:
+                os.unlink(test_flag)
+            except Exception:
+                pass
+            self._music_test_until = now + 12.
+        force = now < self._music_test_until
+        detected = bool(self.music_detector.update(time.monotonic())) or force
+        quiet = (self.current == "idle" and self.drag_pos is None and self._head_press is None
+                 and self.sign_state == "hidden" and not self._chat_focus()
+                 and not self._queued_wake and not getattr(self, "_ai_open", False)
+                 and getattr(self, "_delete_pose", None) is None
+                 and getattr(getattr(self, "_shift", None), "start", None) is None
+                 and self._playback.cue is None)
+        active = force or (detected and quiet and bool(cfg.get("enabled", True))
+                           and not self.settings.get("paused", False))
+        if active and not self.music_active:
+            self.music_since = now
+            self.next_music_note = min(self.next_music_note, now + 0.35)
+            self.next_music_blink = min(self.next_music_blink, now + 0.8)
+        self.music_active = active
+        target = 1.0 if active else 0.0
+        self.music_t += (target - self.music_t) * min(1.0, dt * (4.0 if target else 3.0))
+        if self.music_t < 0.004:
+            self.music_t = 0.0
+        if self.music_t <= 0.0:
+            return
+        self.music_phase += dt * (2.0 * math.pi / max(0.4, float(cfg.get("sway_seconds", 1.7))))
+        if now >= self.next_music_blink:
+            gap = random.uniform(*cfg.get("blink_interval", [2.2, 5.0]))
+            self.next_music_blink = now + gap
+            self.eye_blink_until = now + random.uniform(*cfg.get("blink_hold", [0.8, 1.6]))
+        if now >= self.next_music_note:
+            self.next_music_note = now + random.uniform(*cfg.get("note_interval", [3.5, 7.0]))
+            self.music_note_until = now + float(cfg.get("note_hold", 2.4))
+        # 听歌时不打瞌睡，眼睛保持清亮
+        self.dozing = False
+
     def _tick_idle_actions(self):
         mono=time.monotonic()
         eligible=(self.current=="idle" and self.drag_pos is None and self._head_press is None
@@ -2615,6 +2702,46 @@ class PetWindow(QWidget):
         self._curious_weight=self._idle_cycle.curious_weight(mono)
         target=float(eligible and self.sign_state=="hidden" and self.idle_action=="rest" and self.cfg.get("idle_actions",{}).get("prefer_folded_hands",True))
         self._rest_arm_weight=target  # no typing/rest crossfade
+
+    def _draw_music_note(self, p):
+        """头顶飘出的音符 ♪/♫，随摇摆轻浮动，淡入淡出。"""
+        if self.music_t <= 0.01:
+            return
+        now = time.time()
+        left = self.music_note_until - now
+        if left <= 0.0:
+            return
+        mc = self.cfg.get("music_dance", {})
+        hold = max(0.4, float(mc.get("note_hold", 2.4)))
+        age = hold - left
+        fade = min(1.0, age / 0.35) * min(1.0, left / 0.55) * self.music_t
+        if fade <= 0.01:
+            return
+        w = self._content_width()
+        h = self.body_h or self.height()
+        x, y, _ = self._head_map(w * 0.60, h * 0.02)
+        lift = min(1.0, age / 0.5) * h * 0.10
+        x += math.sin(self.music_phase * 0.75) * w * 0.012
+        y -= lift
+        color = QColor(mc.get("note_color", "#2E3827"))
+        color.setAlphaF(max(0.0, min(1.0, fade)) * 0.95)
+        p.save()
+        p.setRenderHint(QPainter.Antialiasing, True)
+        font = QFont(mc.get("note_font", "Segoe UI Symbol"))
+        size = max(16, int(h * float(mc.get("note_scale", 0.085))))
+        font.setPixelSize(size)
+        font.setBold(True)
+        p.setFont(font)
+        p.setPen(QPen(color))
+        p.setBrush(Qt.NoBrush)
+        p.drawText(QRectF(x - size, y - size * 1.15, size * 2.3, size * 1.8),
+                   Qt.AlignCenter, "♫")
+        small = QFont(font)
+        small.setPixelSize(max(11, int(size * 0.62)))
+        p.setFont(small)
+        p.drawText(QRectF(x + size * 0.75, y - size * 1.9, size * 1.5, size * 1.4),
+                   Qt.AlignCenter, "♪")
+        p.restore()
 
     def _draw_zzz(self, p):
         """睡眠 ZZZ 靠在头侧，位置跟随头部变形，短距离漂浮。"""
@@ -2786,6 +2913,23 @@ class PetWindow(QWidget):
             "• 打开百度 / 打开B站 / 打开GitHub / 打开网页\n"
             "• 打开微信 / 打开 Chrome（可在 voice_actions.apps 增加程序）\n\n"
             "关机、重启、删除、结束进程等危险操作会被拒绝。")
+
+    def _toggle_music_dance(self,checked):
+        """听音乐动画总开关。"""
+        self.cfg.setdefault("music_dance",{})["enabled"]=bool(checked)
+        save_config(self.cfg)
+        if self.music_detector:
+            try:self.music_detector.enabled=bool(checked)
+            except Exception:pass
+        if not checked:
+            self._music_test_until=0.
+        self._notice_chat("聽音樂動畫已開啟" if checked else "聽音樂動畫已關閉",3.)
+        if self.tray is not None:self.tray.setContextMenu(self._tray_menu())
+
+    def _test_music_dance(self):
+        """手动预览 12 秒，不需要真的放音乐。"""
+        self._music_test_until=time.time()+12.
+        self._notice_chat("聽音樂動畫預覽 12 秒",3.)
 
     def _toggle_asr_precision(self,checked):
         """高精度 fp32（更准、多占约 700MB）/ 快速 int8（省内存）。下次对话生效。"""
@@ -3174,6 +3318,9 @@ class PetWindow(QWidget):
         action(asr,'目前使用哪個模型？',self._show_asr_status)
         action(settings,'語音喚醒狀態 / 麥克風檢查',self._show_local_wake_status)
         action(settings,'語音操作指令說明',self._show_voice_actions_help)
+        a=action(settings,'聽音樂時搖擺 / 閉眼 / 音符',self._toggle_music_dance);a.setCheckable(True)
+        a.setChecked(bool(self.cfg.get('music_dance',{}).get('enabled',True)))
+        action(settings,'測試聽音樂動畫（12 秒）',self._test_music_dance)
         action(settings,'最近網路搜尋來源',self._show_web_sources)
         menu.addSeparator();version=menu.addAction(VERSION_LABEL);version.setEnabled(False)
         action(menu,'退出',self._quit_graceful);return menu
