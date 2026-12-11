@@ -2926,6 +2926,36 @@ class PetWindow(QWidget):
         save_config(self.cfg)
         if self.tray is not None:self.tray.setContextMenu(self._tray_menu())
 
+    def _dismiss_to_background(self,spoken=''):
+        """语音退下指令：关闭语音监听、取消当前对话、隐藏窗口到系统托盘。"""
+        try:
+            self.cfg.setdefault("local_wake",{})["enabled"]=False
+            self._local_wake_failed=False;self._local_wake_retry_at=0.;self._queued_wake=False
+            try:self._wake_gate.reset()
+            except Exception:pass
+            if self._voice_session is not None:self._voice_session.cancel()
+            try:self._local_wake.pause()
+            except Exception:pass
+            save_config(self.cfg)
+            self._voice_status="";self._voice_caption_cancelled=True
+            if self.tray is not None:
+                try:self.tray.setToolTip(VERSION_LABEL+" · 已退下（語音監聽已關閉，雙擊圖示喚回）")
+                except Exception:pass
+                try:self.tray.setContextMenu(self._tray_menu())
+                except Exception:pass
+                try:self.tray.showMessage(VERSION_LABEL,"已退下，語音監聽已關閉。雙擊托盤圖示可喚回。",QSystemTrayIcon.Information,4000)
+                except Exception:pass
+            self.hide()
+            try:
+                import voice_actions
+                voice_actions._log("dismiss",raw=spoken)
+            except Exception:pass
+        except Exception as exc:
+            try:
+                import voice_actions
+                voice_actions._log("dismiss_error",raw=spoken,error=repr(exc))
+            except Exception:pass
+
     def _voice_action(self,text):
         """语音识别文本 → 白名单本机操作；未命中返回 None，交回 AI 正常回答。"""
         if not self.cfg.get("voice_actions",{}).get("enabled",True):
@@ -3138,6 +3168,9 @@ class PetWindow(QWidget):
                 self.last_active_time=time.time()
             elif kind=="voice_verified":
                 self._voice_status="音色已确认"
+            elif kind=="dismiss":
+                # 语音说「退下/拜拜/再见/关闭」：隐藏到托盘并关闭监听。
+                self._dismiss_to_background(str(value or ''))
             elif kind=="greeting_error":
                 self._notice_chat(str(value),5.)
             elif kind in ("transcript","line","subtitle","subtitle_user","reply_clear"):
@@ -3333,6 +3366,8 @@ class PetWindow(QWidget):
             a=container.addAction(label);a.triggered.connect(lambda checked=False:fn());return a
         def toggle(label,value,fn):
             a=menu.addAction(label);a.setCheckable(True);a.setChecked(value);a.toggled.connect(fn)
+        action(menu,'顯示阿蜥（喚回）',self._restore_from_tray)
+        menu.addSeparator()
         toggle('開機自動啟動',bool(self.cfg.get('autostart',{}).get('enabled',True)),self.set_autostart)
         toggle('隨機待機舉牌（小遊戲）',bool(self.cfg.get('sign',{}).get('auto_idle',False)),self.set_idle_sign)
         toggle('自動語音喚醒（阿西阿西）',bool(self.cfg.get('local_wake',{}).get('enabled',True)),self._toggle_local_wake)
@@ -3418,6 +3453,24 @@ class PetWindow(QWidget):
         self.tray = QSystemTrayIcon(self)
         self.tray.setToolTip(VERSION_LABEL)
         self.tray.setContextMenu(self._tray_menu())
+        try:self.tray.activated.connect(self._on_tray_activated)
+        except Exception:pass
+
+    def _on_tray_activated(self,reason):
+        """双击托盘图标唤回已隐藏的阿蜥。"""
+        if reason==QSystemTrayIcon.DoubleClick:
+            self._restore_from_tray()
+
+    def _restore_from_tray(self):
+        """从后台唤回：显示窗口并置于桌面。监听是否恢复由用户自行从菜单开启。"""
+        try:
+            self.show()
+            self.raise_()
+            self.activateWindow()
+            if self.tray is not None:
+                self.tray.setToolTip(VERSION_LABEL+" · 已唤回（語音監聽仍關閉，可從選單開啟）")
+        except Exception:
+            pass
 
     def _tray_menu(self):
         return self._common_menu()

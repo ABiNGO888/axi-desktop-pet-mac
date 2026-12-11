@@ -268,7 +268,11 @@ def live_run(key,persona,voice,seconds,stop,events,*,model=MODELS[0],idle_second
             if not text:
                 emit('status','没听清，请再说一次…');continue
             if stop.is_set():break
-            if text.strip('。！!，, .').lower() in ('再见','拜拜','结束对话','停止对话','再見','結束對話','bye','goodbye','end conversation','stop conversation'):break
+            # 退下类指令：通知界面隐藏到后台并关闭监听，然后结束本轮对话。
+            _bare=text.strip('。！!，, . ，！!~～').lower()
+            if _bare in ('退下','拜拜','再见','关闭','关掉','下去吧','退下吧','结束对话','停止对话','关闭对话','再見','關閉','結束對話','bye','goodbye','end conversation','stop conversation'):
+                emit('dismiss',text)
+                break
             emit('reply_clear',None);emit('line',('你',text))
             # 本机操作（打开网页/程序）先于 AI 回答执行，避免答非所问。
             if action_callback is not None:
