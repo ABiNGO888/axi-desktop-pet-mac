@@ -907,6 +907,7 @@
     "homepage": "https://www.baidu.com",
     "apps": {
       "微信": "C:/Program Files\\Tencent\\Weixin\\Weixin.exe",
+      "飞书": "C:/Users/Administrator.DESKTOP-VBCVPMR/AppData/Local/Feishu/Feishu.exe",
       "chrome": "C:/Program Files\\Google\\Chrome\\Application\\chrome.exe",
       "edge": "C:/Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
       "steam": "D:/soft/STEAM/steam.exe",
@@ -940,14 +941,19 @@
     "note_color": "#2E3827",
     "apps": [],
     "title_keywords": [],
-    "nod_px": 7.0,
+    "nod_px": 9.0,
     "blink_hold": [
       0.8,
       1.6
     ],
     "audio_enabled": true,
     "audio_threshold": 0.004,
-    "nod_seconds": 0.9,
-    "nod_up_ratio": 0.015
+    "nod_seconds": 0.68,
+    "nod_up_ratio": 1.0,
+    "neck_patch": true,
+    "neck_src_top": 0.41,
+    "neck_src_bottom": 0.62,
+    "neck_patch_top": 0.375,
+    "neck_patch_height": 0.245
   }
 }
