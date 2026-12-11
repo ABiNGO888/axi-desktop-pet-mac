@@ -950,7 +950,7 @@
     "audio_threshold": 0.004,
     "nod_seconds": 0.68,
     "nod_up_ratio": 1.0,
-    "neck_patch": true,
+    "neck_patch": false,
     "neck_src_top": 0.41,
     "neck_src_bottom": 0.62,
     "neck_patch_top": 0.375,
