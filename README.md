@@ -32,6 +32,11 @@ WorkBuddy          ← 哪個 Agent 完成的
 
 **macOS 首次執行請授權：** 系統設定 → 隱私權與安全性 → **麥克風**（語音喚醒／鬧鐘）與 **輔助功能**（全域滑鼠跟隨、語音操作）。沒授權時桌寵能顯示但聽不到聲音。
 
+**Mac 相容性（2026-12-14 補強）：**
+- 所有 `.command` 啟動腳本已在 Git 中標為可執行（100755），下載解壓後可直接雙擊，不必先 `chmod +x`；若 macOS 仍攔截，右鍵「打開」一次即可。
+- 看門狗改用 `start_new_session`，關掉終端機或父進程不會把桌寵一起帶走。
+- `comtypes`／`pycaw` 只在 Windows 安裝；語音開啟 App 時會掃描 `/Applications` 的 `.app`，並用 `open` 正確啟動 App 包。
+
 > **V2.6.17 重點：** 連動精靈改成「只選 Agent → 按開始連動」，四盞燈全部由程式自己判定（本機自檢、配置、Agent 真實回執、舉牌），沒通過就亮紅燈並給對應修法，不再要求你回報「我看到綠燈了」。新增**豆包工作**接入（官方自訂連接器 STDIO）。V2.6.16 的英文完整排版、刪除動畫限定觸發、置頂自癒全部保留。
 
 > **本包為重建版（內容等同 V2.6.16，另含可見性修正）：** 原始 `AXI_V2.6.16_英文完整排版_刪除動畫修正_Windows_Mac.zip` 下載後中央目錄損毀（`End of Central Directory record could not be found`），只能從位元流救回 204 個項目中的 203 個，缺少 `main.py`、`launch.py`、`agent_mcp.py`、`delete_visual.py`、`PACKAGE_MANIFEST.json` 等關鍵檔案。本包以 V2.6.14 完整包為基底，疊上可正常救回的 2.6.16 原始檔案（`sign_text.py`、`task_notify.py`、`agent_guide.py`、`config.json`、`README.md`、`PACKAGE_AUDIT.md` 等），補齊 6 個被截斷的素材檔，並依 2.6.16 規格重寫缺失的程式與啟動器。功能與上方 V2.6.16 變更清單一致，另外修好「桌寵被其他置頂視窗蓋住、看起來像消失」的問題（見下一節）。

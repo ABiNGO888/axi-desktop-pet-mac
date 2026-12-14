@@ -324,6 +324,18 @@ def _installed_apps():
                         pass
         except Exception:
             pass
+    elif sys.platform == "darwin":
+        # macOS：扫应用目录里的 .app 包，用包名（去掉 .app）做匹配键。
+        for folder in ("/Applications", "/System/Applications",
+                       str(Path.home() / "Applications"),
+                       "/System/Applications/Utilities",
+                       "/Applications/Utilities"):
+            try:
+                for child in sorted(Path(folder).iterdir()):
+                    if child.suffix == ".app":
+                        result.setdefault(_norm(child.stem), [str(child)])
+            except OSError:
+                continue
     _INSTALLED_CACHE = result
     return result
 
@@ -406,8 +418,20 @@ def _launch(targets):
         flags = 0x00000008 | 0x00000200 | 0x08000000  # detached, new group, no window
         subprocess.Popen(targets, close_fds=True, creationflags=flags)
     else:
-        subprocess.Popen(targets, close_fds=True, start_new_session=True,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        # macOS：.app 是目录，直接 Popen 会被当成脚本执行而失败，
+        # 必须交给 LaunchServices（open）来启动；普通可执行文件保持原样。
+        for target in targets:
+            try:
+                is_bundle = str(target).endswith('.app') or Path(target).is_dir()
+            except OSError:
+                is_bundle = False
+            cmd = ['open', str(target)] if is_bundle else [str(target)]
+            try:
+                subprocess.Popen(cmd, close_fds=True, start_new_session=True,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except OSError:
+                # 让后面的命令仍有机会启动，不因为一个目标失败就全盘放弃。
+                continue
 
 
 def execute(text, cfg=None, dry_run=False):

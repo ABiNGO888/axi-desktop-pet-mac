@@ -124,6 +124,9 @@ def _spawn_child():
         CREATE_NO_WINDOW = 0x08000000
         kwargs["creationflags"] = (DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP |
                                    CREATE_BREAKAWAY_FROM_JOB | CREATE_NO_WINDOW)
+    else:
+        # macOS/Linux：脱离当前会话，关掉终端或父进程退出时不会被 SIGHUP 带走。
+        kwargs["start_new_session"] = True
     return subprocess.Popen([str(py_exe), str(script)], **kwargs)
 
 

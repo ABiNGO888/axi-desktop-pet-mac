@@ -52,6 +52,9 @@ def spawn_guard():
     kwargs = dict(cwd=str(DIR), stdout=OUT, stderr=ERR, close_fds=True)
     if os.name == "nt":
         kwargs["creationflags"] = FLAGS
+    else:
+        # macOS/Linux：新会话，终端关闭后看门狗仍存活。
+        kwargs["start_new_session"] = True
     try:
         return subprocess.Popen(argv, **kwargs)
     except OSError:
