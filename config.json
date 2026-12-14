@@ -865,7 +865,9 @@
     "model": "qwen2.5:0.5b",
     "threshold": 0.004,
     "language": "system",
-    "asr_model": "auto"
+    "asr_model": "auto",
+    "idle_exit_misses": 2,
+    "idle_say_bye": false
   },
   "mac_auto_follow": true,
   "daily_lookup": {
@@ -890,7 +892,8 @@
       "failed": "任務遇到問題！"
     },
     "voice": true,
-    "hold_seconds": 20
+    "hold_seconds": 20,
+    "replace_after": 15
   },
   "agent_setup": {
     "agent": "workbuddy",
@@ -954,6 +957,25 @@
     "neck_src_top": 0.41,
     "neck_src_bottom": 0.62,
     "neck_patch_top": 0.375,
-    "neck_patch_height": 0.245
-  }
+    "neck_patch_height": 0.245,
+    "beat_sync": true,
+    "beat_window": 2.2,
+    "beat_factor": 1.35,
+    "beat_min_gap": 0.3,
+    "beat_max_gap": 1.4,
+    "beat_floor": 0.006
+  },
+  "alarm_clock": {
+    "enabled": true,
+    "max_loops": 10,
+    "loop_seconds": 8.0,
+    "snooze_seconds": 300.0,
+    "use_llm": true,
+    "listen_seconds": 5.0,
+    "ack_voice": true
+  },
+  "autostart": {
+    "enabled": true
+  },
+  "head_dx": -4.0
 }

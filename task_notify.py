@@ -184,6 +184,28 @@ def board_text(event,settings):
         body+='\n'+_short(custom,119-len(body))
     return body
 
+def board_parts(event,settings):
+    """四行任务牌：Agent 名 / 狀態 / 事項 / 補充。
+
+    返回 {'head','title','sub'}：head 画在事项上方的小字（Agent + 状态），
+    title 是牌子正中的大字（完成的事情），sub 是下方一行补充。
+    """
+    if event.get('verify_agent') in AGENT_NAMES:
+        return {'head':'','title':board_text(event,settings),'sub':''}
+    status=event.get('status','completed')
+    label=clean(settings.get('labels',{}).get(status,DEFAULTS.get(status,'任務通知')),120) or DEFAULTS.get(status,'任務通知')
+    title=clean(event.get('title',''),160).replace('\n',' ').strip()
+    custom=clean(event.get('text',''),120).replace('\n',' ').strip()
+    source=clean(event.get('source') or 'Agent',48).replace('\n',' ').strip() or 'Agent'
+    head=source+'\n'+_short(label,36)
+    if not title:
+        return {'head':head,'title':_short(custom,82) or label,'sub':''}
+    title=_short(title,76)
+    if custom and title in _short(custom,82):
+        return {'head':head,'title':title,'sub':_short(custom,82)}
+    sub=_short(custom,82) if custom and custom not in (label,title) else ''
+    return {'head':head,'title':title,'sub':sub}
+
 def speech_text(event,settings,language='zh'):
     if event.get('verify_agent') in AGENT_NAMES:
         name=clean(event.get('source') or AGENT_NAMES[event['verify_agent']],48).replace('\n',' ').strip() or AGENT_NAMES[event['verify_agent']]
@@ -195,8 +217,9 @@ def speech_text(event,settings,language='zh'):
         return source+' '+state+' '+(_short(title,100) or 'the task')+'.'
     if title:
         state={'completed':'完成啦！','needs_confirmation':'需要你確認！','failed':'遇到問題了！'}[event['status']]
-        return source+' 的「'+_short(title,100)+'」'+state
-    return source+'：'+board_text(event,settings)
+        # 不念来源（WorkBuddy 之类英文名会被 TTS 拼成字母），只念牌面上的事项。
+        return '「'+_short(title,100)+'」'+state
+    return board_text(event,settings)
 
 def accepted(event,settings):
     if event.get('verify_agent') in AGENT_NAMES:return True # explicitly requested test, independent of routine filters

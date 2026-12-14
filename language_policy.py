@@ -1,4 +1,5 @@
 """Session-scoped language selection. Recognition hints never authorize switching."""
+import os
 import re
 import locale
 from functools import lru_cache
@@ -10,6 +11,18 @@ ALIASES={'zh':r'中文|普通話|普通话|國語|国语|mandarin|chinese','en':
 HAN=re.compile(r'[\u3400-\u9fff]'); KANA=re.compile(r'[\u3040-\u30ff\uff66-\uff9f]'); HANGUL=re.compile(r'[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]')
 
 def system_locale():
+    # Windows: read the real OS locale first. Qt's QLocale.system() follows the
+    # LANG env var, which terminals often set to en_US.UTF-8 even on a zh-CN
+    # machine — that made "follow system language" wrongly resolve to English.
+    if os.name=='nt':
+        try:
+            import ctypes
+            buf=ctypes.create_unicode_buffer(85)
+            # GetUserDefaultLocaleName returns e.g. zh-CN / en-US / zh-TW.
+            if ctypes.windll.kernel32.GetUserDefaultLocaleName(buf,len(buf)):
+                return buf.value.replace('-','_')
+        except (AttributeError,OSError,ValueError):
+            pass
     try:
         from PySide6.QtCore import QLocale
         return QLocale.system().name()

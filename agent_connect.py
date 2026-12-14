@@ -30,8 +30,10 @@ def detect(home=None):
 def server(base=guide.BASE,python=None,key=None):
     return {'command':str(python or sys.executable),'args':[str(Path(base).resolve()/'agent_mcp.py')]+(['--agent',key] if key else [])}
 
+_AXI_SCRIPTS = ('agent_mcp.py','axi_mcp_stable.py')
 def is_axi(value):
-    return isinstance(value,dict) and isinstance(value.get('args'),list) and any(isinstance(x,str) and Path(x.replace('\\','/')).name=='agent_mcp.py' for x in value['args'])
+    return isinstance(value,dict) and isinstance(value.get('args'),list) and any(
+        isinstance(x,str) and Path(x.replace('\\','/')).name in _AXI_SCRIPTS for x in value['args'])
 
 def backup(path):
     if path.exists():
@@ -181,12 +183,12 @@ def show(parent,first=False):
     setup=parent.cfg.setdefault('agent_setup',{})
     start=setup.get('agent') if setup.get('agent') in NAMES else 'workbuddy'
     q=QDialog(parent)
-    # 桌宠主窗口强制置顶(WindowStaysOnTopHint)，若不置顶此对话框就会被它盖住，
-    # 导致右下角「關閉」按钮点不到（标题栏叉叉露在外面才点得到）。这里把对话框
-    # 提到同一置顶层并激活，保证四个角和按钮都可点击。
-    q.setWindowFlags(q.windowFlags() | Qt.WindowStaysOnTopHint)
     q.setWindowTitle('阿蜥｜首次連動' if first else '阿蜥｜一鍵連動中心')
     q.resize(880,760)
+    # 桌寵主窗口強制置頂(WindowStaysOnTopHint)，若不置頂此對話框就會被它蓋住，
+    # 導致右下角「關閉」按鈕點不到（標題欄叉叉露在外面才點得到）。這裡把對話框
+    # 提到同一置頂層並激活，保證四個角和按鈕都可點擊。
+    q.setWindowFlags(q.windowFlags() | Qt.WindowStaysOnTopHint)
     v=QVBoxLayout(q)
 
     title=QLabel('<b>只選一個 Agent，按一下開始；其他交給阿蜥。</b><br>'
@@ -244,13 +246,7 @@ def show(parent,first=False):
     def bump():
         done=sum(bool(st[k]) for k in ('l1','l2','l3','l4'))
         bar.setValue(done)
-        summary.setText('目前完成 %d/4 步'%done+(('　連動完成，視窗即將自動關閉。') if done==4 else ''))
-        if done==4 and not getattr(q,'_auto_close_scheduled',False):
-            # 联动完成后自动关闭向导，让用户无需手动去关。
-            # 延迟 2.2 秒：先让四盏绿灯和「連動完成」文字可见，再关闭窗口，
-            # 关闭后模态窗口不再阻挡阿蜥在桌面实际举牌显示。
-            q._auto_close_scheduled=True
-            QTimer.singleShot(2200,q.accept)
+        summary.setText('目前完成 %d/4 步'%done+(('　連動完成，收工。') if done==4 else ''))
 
     def reset(key):
         st.update(key=key,l1=None,l2=False,l3=False,l4=False,deadline=0,token='',manual=_manual(key),waiting=False)
@@ -336,6 +332,7 @@ def show(parent,first=False):
                 paint(c3,GREEN,'綠燈：已收到 '+NAMES[key]+' 的真實回執。')
             st['l3']=True;st['l4']=True;st['waiting']=False
             paint(c4,GREEN,'綠燈：阿蜥已舉牌並畫完牌面。連動完成，之後所有任務通知都會走這條路。')
+            setup['seen']=True;_wizard_save(parent)
             bump();return
         if label.startswith('已收到'):
             st['l3']=True;st['waiting']=False
@@ -368,5 +365,4 @@ def show(parent,first=False):
     reset(start)
     q.finished.connect(timer.stop)
     QTimer.singleShot(400,start)
-    q.show();q.raise_();q.activateWindow()
     q.exec()

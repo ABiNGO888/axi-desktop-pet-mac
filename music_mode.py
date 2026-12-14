@@ -11,6 +11,7 @@
 import os
 import subprocess
 import time
+from collections import deque
 
 try:
     import psutil
@@ -219,3 +220,134 @@ class MusicDetector:
         if not name:
             return False
         return any(key in name for key in PLAYER_NAMES + self.extra_apps)
+
+    def beat_level(self):
+        """给节拍器用的即时峰值；会话对象做短路缓存，每帧调用开销很低。"""
+        return beat_peak(self.audio_enabled and self.mode not in ("apps", "off"))
+
+
+# ---------------- 节拍检测（驱动点头） ----------------
+# 读数来源与 MusicDetector 相同：系统混音器里每个程序的输出电平，不是麦克风。
+# 鼓点会让电平出现快速上升沿；对短时间窗内的上升量做自适应阈值即可抓到拍点。
+_METERS = None
+_METERS_AT = 0.0
+_METERS_FAILED = False
+
+
+def beat_peak(enabled=True):
+    """返回当前最大输出电平（0..1）；失败/禁用返回 0.0。"""
+    global _METERS, _METERS_AT, _METERS_FAILED
+    if not enabled or AudioUtilities is None or _METERS_FAILED:
+        return 0.0
+    now = time.monotonic()
+    if _METERS is None or now - _METERS_AT > 2.0:
+        _METERS_AT = now
+        try:
+            me = os.getpid()
+            meters = []
+            for sess in AudioUtilities.GetAllSessions():
+                pid = int(getattr(sess, "ProcessId", 0) or 0)
+                if not pid or pid == me:
+                    continue
+                try:
+                    if int(getattr(sess, "State", 0)) != 1:
+                        continue
+                    meters.append(sess._ctl.QueryInterface(IAudioMeterInformation))
+                except Exception:
+                    continue
+            _METERS = meters
+        except Exception:
+            _METERS_FAILED = True
+            return 0.0
+    peak = 0.0
+    for meter in _METERS or ():
+        try:
+            peak = max(peak, float(meter.GetPeakValue()))
+        except Exception:
+            continue
+    return peak
+
+
+class BeatTracker:
+    """从输出电平的上升沿检测节拍；每帧 sample()，命中返回 True。
+
+    只依赖系统混音器电平（非麦克风、非录音），音频接口不可用时安静退化。
+    bpm 为最近若干次拍间隔的中位数换算，供点头幅度/时长自适应。
+    """
+
+    def __init__(self, cfg=None):
+        cfg = cfg or {}
+        self.enabled = bool(cfg.get("enabled", True)) and bool(cfg.get("beat_sync", True))
+        self.window = min(4.0, max(0.6, float(cfg.get("beat_window", 2.2))))
+        self.factor = min(4.0, max(1.05, float(cfg.get("beat_factor", 1.35))))
+        self.min_gap = min(0.9, max(0.18, float(cfg.get("beat_min_gap", 0.30))))
+        self.max_gap = min(2.5, max(0.5, float(cfg.get("beat_max_gap", 1.40))))
+        self.floor = max(0.0005, float(cfg.get("beat_floor", 0.006)))
+        self._samples = deque()          # (monotonic, peak)
+        self._last_peak = 0.0
+        self._last_beat = 0.0
+        self._intervals = deque(maxlen=8)
+        self.bpm = 0.0
+        self.last_peak = 0.0
+        self.beat_count = 0
+        self.reason = "idle"
+
+    def reset(self):
+        self._samples.clear()
+        self._last_peak = 0.0
+        self._last_beat = 0.0
+        self._intervals.clear()
+        self.bpm = 0.0
+        self.beat_count = 0
+        self.reason = "reset"
+
+    def sample(self, now=None, peak=None):
+        now = time.monotonic() if now is None else now
+        if not self.enabled:
+            self.reason = "disabled"
+            return False
+        level = beat_peak(True) if peak is None else float(peak)
+        self.last_peak = level
+        rise = max(0.0, level - self._last_peak)
+        self._last_peak = level
+        self._samples.append((now, max(0.0, level)))
+        cutoff = now - self.window
+        while self._samples and self._samples[0][0] < cutoff:
+            self._samples.popleft()
+        if len(self._samples) < 6:
+            self.reason = "warmup"
+            return False
+        # 静音段不出拍
+        if level < self.floor:
+            self.reason = "silent"
+            return False
+        # 自适应阈值：当前电平明显高于窗口内较低的背景电平（25 百分位），且处于上升沿。
+        # 用背景分位而不是均值，避免持续响的段落把阈值抬到永远触发不了。
+        levels = sorted(p for _, p in list(self._samples)[:-1])
+        background = levels[len(levels) // 4] if levels else 0.0
+        threshold = max(self.floor * 2.0, background * self.factor)
+        if level < threshold or rise <= 0.0 or rise < self.floor * 0.2:
+            self.reason = "below"
+            return False
+        gap = now - self._last_beat
+        if gap < self.min_gap:
+            self.reason = "too soon"
+            return False
+        if self._last_beat and gap <= self.max_gap:
+            self._intervals.append(gap)
+            odd = sorted(self._intervals)
+            self.bpm = 60.0 / odd[len(odd) // 2]
+        self._last_beat = now
+        self.beat_count += 1
+        self.reason = "beat bpm=%.0f rise=%.4f" % (self.bpm, rise)
+        return True
+
+    def interval(self, fallback=0.68):
+        """估计的拍间隔；不可信时用 fallback。"""
+        if 50.0 <= self.bpm <= 200.0:
+            return 60.0 / self.bpm
+        return float(fallback)
+
+    def since_beat(self, now=None):
+        now = time.monotonic() if now is None else now
+        return (now - self._last_beat) if self._last_beat else 999.0

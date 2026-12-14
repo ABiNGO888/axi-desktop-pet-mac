@@ -8,12 +8,14 @@
 - 白底素材自动边缘 flood-fill 去背景并缓存透明 PNG
 """
 import os
+import re
 import io
 import sys
 import json
 import math
 import random
 import queue
+import threading
 import time
 import atexit
 import traceback
@@ -40,6 +42,8 @@ import sign_animation as sr
 import task_notify
 import autostart
 import sign_text
+import alarm_clock
+from datetime import datetime
 from idle_animation import IdleCycle, curious_wrist
 from speech_mouth import MouthMotion, deform as deform_speech_mouth
 from pet_interaction import WakeGate, VoiceSession, caption_content
@@ -224,6 +228,10 @@ class PetWindow(QWidget):
         self.music_t = 0.0
         self.music_phase = 0.0
         self.music_nod_phase = 0.0
+        self.beat_tracker = None               # 节拍检测：命中鼓点时触发点头
+        self.nod_hit_at = -999.0               # 最近一次检测到拍点的时间
+        self.nod_beat_interval = 0.68          # 由拍点估计出的间隔
+        self._beat_log_at = 0.0
         self.music_since = 0.0
         self.music_note_until = 0.0
         self.next_music_note = time.time() + 3.0
@@ -242,6 +250,20 @@ class PetWindow(QWidget):
         self._local_wake_failed=False
         self._local_wake_retry_at=0.
         self._queued_wake=False
+        # 语音闹钟：到点举牌 + 循环语音提醒（10 次后每 5 分钟一次），点牌子或叫阿西阿西关闭。
+        self._alarms=alarm_clock.AlarmClock(BASE_DIR,cfg)
+        self._alarm_phrase_q=queue.Queue()
+        self._alarm_phrase_busy=False
+        self._alarm_voice=False
+        self._alarm_last_phrase=""
+        self._alarm_pending_text=""
+        # 響鈴期間的「關閉詞」監聽窗口：播報結束後開麥，聽「關閉/停/知道了」。
+        self._alarm_listen_busy=False
+        self._alarm_listen_stop=None
+        self._alarm_close_hit=False
+        self._alarm_listen_at=0.
+        # 取消提醒的待確認狀態：{'ids':[...],'at':monotonic}，45 秒內有效。
+        self._alarm_cancel_pending=None
         self._wake_greeting_text=""
         self._head_press = None
         self._voice_session = None
@@ -331,8 +353,9 @@ class PetWindow(QWidget):
         self.fx_timer = QTimer(self)
         self.fx_timer.timeout.connect(self._tick)
         self.fx_timer.start(int(self.cfg.get("rig", {}).get("render_interval_ms", 33)))
-        if not self.cfg.get("agent_setup",{}).get("seen",False):
-            QTimer.singleShot(900,lambda:self._agent_connect(first=True))
+        # 開機靜默自癒：把所有已安裝 Agent 的連線修回穩定入口，冪等不打擾。
+        # 不再彈「首次連動」精靈——設定一次後永久生效，換版本/重開機都不用重設。
+        QTimer.singleShot(900, self._autolink_silent)
 
     # ---------- 素材 ----------
     def _prepare_assets(self):
@@ -401,7 +424,7 @@ class PetWindow(QWidget):
         self.sign_state="hidden"; self.sign_t=0.; self.sign_cooldown_until=0.
         self._sign_frame=None
         self._task_paths=[];self._task_active=False;self._task_poll_at=0.;self._task_pixmap=None;self._task_index=-1
-        self._task_event=None;self._task_text="";self._task_frames={};self._task_spoken=set();self._task_hold_at=None;self._task_voice=False
+        self._task_event=None;self._task_text="";self._task_sub=None;self._task_head=None;self._task_frames={};self._task_spoken=set();self._task_hold_at=None;self._task_voice=False
         ic=self.cfg.get("idle_actions",{})
         self._idle_cycle=IdleCycle(ic.get("wait_seconds",[12.,25.]),ic.get("sleep_seconds",[12.,22.]),ic.get("look_seconds",5.6),curious=ic.get("curious_seconds",6.4),allow_curious=ic.get("curious_enabled",True))
         self._idle_tongue_pm=QPixmap(os.path.join(BASE_DIR,ic.get("tongue_tip_file","assets/props/idle_tongue_tip.png")))
@@ -810,6 +833,7 @@ class PetWindow(QWidget):
             self._set_voice_level(level)
         self._speech_mouth.step(time.monotonic(),dt)
         self._tick_sign(now)
+        self._tick_alarms(now)
         self._tick_idle_actions()
         self._tick_music(now, dt)
         sign_busy=self.sign_state!="hidden"
@@ -926,11 +950,17 @@ class PetWindow(QWidget):
         target=offset*lc.get("torso_reach_px",11.)*self.scale*self.tongue_t
         self.body_lean += (target-self.body_lean)*rig.ease(lc.get("torso_response",8.),dt)
 
-        # 头部：跟着光标左右转头（-1 左 / +1 右），平滑逼近
+        # 头部：跟着光标左右转头（-1 左 / +1 右），平滑逼近。
+        # 光标离桌宠太远时回正，避免鼠标停在右侧时头长期偏右、不在身体正中央。
         fr = self.frame_data
         if fr:
-            cxm = self.x() + self._content_width() * 0.449
-            tyaw = (fr["cursor"]["x"] - cxm) / max(1.0, self._content_width() * 1.15)
+            cw = max(1.0, self._content_width())
+            cxm = self.x() + cw * 0.5
+            mx = fr["cursor"]["x"]
+            if abs(mx - cxm) > cw * 0.75:
+                tyaw = 0.0
+            else:
+                tyaw = (mx - cxm) / (cw * 1.15)
         else:
             tyaw = 0.0
         if self.idle_action in ("look","curious"):
@@ -1141,12 +1171,22 @@ class PetWindow(QWidget):
         bot = h0 * 1.05
         if self.music_t > 0.0:
             mc = self.cfg.get("music_dance", {})
-            # 真实上下点头：顶边和底边同移（整头平移，不变形），身体领口补丁垫在下面防漏缝。
-            # 点头用独立节拍 music_nod_phase，与左右摇摆的 music_phase 完全分开。
-            nod = math.sin(self.music_nod_phase)
+            # 真实上下点头：顶边和底边同移（整头平移，不变形），避免脖子破面。
             amp = float(mc.get("nod_px", 9.0)) * max(.1, self.scale)
-            up_ratio = float(mc.get("nod_up_ratio", 1.0))
-            wave = nod * amp * (up_ratio if nod < 0 else 1.0)
+            if mc.get("beat_sync", True) and self.beat_tracker:
+                since = time.monotonic() - self.nod_hit_at
+                if since <= 2.6:
+                    # 拍点驱动：快速低头、缓慢回位，全程不抬头（避免仰头破面）。
+                    dur = min(0.38, max(0.16, self.nod_beat_interval * 0.55))
+                    u = min(1.0, max(0.0, since / dur))
+                    wave = math.sin(math.pi * u) * amp
+                else:
+                    # 纯音乐无鼓点：退回固定周期，仍然只低头。
+                    wave = max(0.0, math.sin(self.music_nod_phase)) * amp
+            else:
+                nod = math.sin(self.music_nod_phase)
+                up_ratio = float(mc.get("nod_up_ratio", 1.0))
+                wave = nod * amp * (up_ratio if nod < 0 else 1.0)
             top += self.music_t * wave
             bot += self.music_t * wave
         src_q = QPolygonF([QPointF(0, 0), QPointF(w0, 0), QPointF(w0, h0), QPointF(0, h0)])
@@ -1158,6 +1198,11 @@ class PetWindow(QWidget):
         if not ok:
             tr = QTransform()
             tr.translate(dx_top * 0.6, 0)
+        # 静态水平微调：负值左移 / 正值右移。加在变换上，整头（含下巴线/眼睛/舌头跟随）一起平移，
+        # 不改鼠标跟随与音乐摇摆，也不会造成倾斜破面。
+        head_dx = float(self.cfg.get("head_dx", 0.0)) * max(0.1, self.scale)
+        if head_dx:
+            tr.translate(head_dx, 0)
         self._head_tr = tr
         p.save()
         p.setTransform(tr, True)
@@ -1230,7 +1275,7 @@ class PetWindow(QWidget):
         im=frames[index]
         if self._task_active and not front:
             if index not in self._task_frames:
-                self._task_frames[index]=sign_text.render(im,self._sign_manifest,index,self._task_text)
+                self._task_frames[index]=sign_text.render(im,self._sign_manifest,index,self._task_text,getattr(self,'_task_sub',None),getattr(self,'_task_head',None))
             im=self._task_frames[index]
         p.save();p.setTransform(QTransform(),False)
         p.setRenderHint(QPainter.SmoothPixmapTransform,True)
@@ -2600,11 +2645,22 @@ class PetWindow(QWidget):
                 self._start_task_voice(settings)
         if mono>=self._task_poll_at:
             self._task_poll_at=mono+.35
+            cur=getattr(self,'_task_event',None) or {}
+            # 旧任务牌一直没点掉时，新通知会被压住看不到：停留超过 replace_after 秒就先收旧的。
+            stale=(self._task_active and not cur.get('alarm') and not cur.get('verify_agent')
+                   and getattr(self,'_task_hold_at',None) is not None
+                   and mono-self._task_hold_at>=float(settings.get('replace_after',15) or 15)
+                   and self._sign_cycle.released is None)
+            if stale and task_notify.pending():
+                self._ack_task();self._task_active=False;self._task_event=None
+                self._task_pixmap=None;self._task_index=-1;self._task_frames={};self._task_hold_at=None
+                self._sign_cycle.interrupt();self.sign_state='hidden'
             if not self._task_active and self.sign_state=='hidden' and not self._chat_focus() and not getattr(self,'_ai_open',False) and not self._queued_wake and getattr(getattr(self,"_shift",None),"start",None) is None and getattr(self,"_delete_pose",None) is None:
                 for path in task_notify.pending():
                     event=task_notify.read(path)
                     if event and task_notify.accepted(event,settings) and self._sign_cycle.trigger(mono,persistent=True):
-                        self._task_paths=[path];self._task_event=event;self._task_text=task_notify.board_text(event,settings);self._task_frames={};self._task_hold_at=None
+                        parts=task_notify.board_parts(event,settings)
+                        self._task_paths=[path];self._task_event=event;self._task_text=parts['title'];self._task_head=parts['head'];self._task_sub=parts['sub'] or None;self._task_frames={};self._task_hold_at=None
                         self._task_active=True;self.sign_state='rise';self.sign_t=0.
                         task_notify.receipt(path.parent,'displayed',event)
                         break
@@ -2625,7 +2681,266 @@ class PetWindow(QWidget):
     def _simulate_task(self, status='completed'):
         task_notify.publish(status=status,source='Test',title='測試通知')
 
+    # ---------- 語音鬧鐘 / 定時提醒 ----------
+    def _alarm_enabled(self):
+        return bool(self.cfg.get('alarm_clock',{}).get('enabled',True))
+
+    def _alarm_notice(self,text,seconds=4.):
+        self._notice=str(text);self._notice_until=time.monotonic()+max(1.,float(seconds));self.update()
+
+    def _alarm_log(self,event,**data):
+        """鬧鐘除錯紀錄：到點、措辭、播放、關閉（便於事後核對循環次數）。"""
+        try:
+            import json as _json
+            rec={'at':time.strftime('%Y-%m-%d %H:%M:%S'),'event':event}
+            rec.update(data)
+            with open(os.path.join(BASE_DIR,'alarm_debug.log'),'a',encoding='utf-8') as f:
+                f.write(_json.dumps(rec,ensure_ascii=False)+'\n')
+        except Exception:pass
+
+    _CANCEL_YES=re.compile(r'^(?:对|對|队|兑|是的?|嗯+|好|好呀|好的|确认|確認|确定|確定|可以|行|取消吧?|删|刪|ok|yes|yeah)$')
+    _CANCEL_NO=re.compile(r'^(?:不|不要|不用|别|別|算了|保留|留着|留著|不改|no)$')
+    _CANCEL_SUBJECT=re.compile(r'取消|刪除|删除|不要了|不用了|拿掉|關掉|关掉|停止|撤')
+    _NOT_ALARM=re.compile(r'音乐|音樂|播放|视频|視頻|网页|網頁|电脑|電腦|窗口|視窗|程序|程式|游戏|遊戲|任务|任務|进程|進程')
+
+    def _alarm_short_ok(self,text):
+        """取消待確認時，「對」「不要」這類單字短答要放進來，不能被靜音過濾掉。"""
+        if not getattr(self,'_alarm_cancel_pending',None):return False
+        t=re.sub(r'[^0-9a-zA-Z\u4e00-\u9fff]+','',str(text or '')).lower()
+        if not t or len(t)>10:return False
+        return bool(self._CANCEL_YES.match(t) or self._CANCEL_NO.match(t)
+                    or re.search(r'对|對|是的|确认|確認|確定|确定|不要|不用|算了|取消吧',t))
+
+    def _alarm_cancel_pending_check(self,now=None):
+        """取消待確認是否仍有效（45 秒），過期就丟掉，避免下次說「對」被誤吃。"""
+        pend=getattr(self,'_alarm_cancel_pending',None)
+        if not pend:return None
+        if (now or time.monotonic())-pend['at']>45.:
+            self._alarm_cancel_pending=None;return None
+        return pend
+
+    def _voice_intent(self,text):
+        """對話中的鬧鐘意圖（建立/查看/取消）。命中回傳要說的一句，未命中回 None 交給 AI。"""
+        if not self._alarm_enabled():return None
+        raw=str(text or '').strip()
+        if not raw:return None
+        t=re.sub(r'[^0-9a-zA-Z\u4e00-\u9fff]+','',raw).lower()
+        # 0) 取消待確認：先複述過，這裡只等一句「對」；說「不要」就留著。
+        pend=self._alarm_cancel_pending_check()
+        if pend:
+            if self._CANCEL_NO.match(t) or re.search(r'^(?:不|不要|不用|别|別|算了|保留|留着|留著)',t):
+                self._alarm_cancel_pending=None
+                return '好，那就不取消，留著。'
+            # 改口說「取消喝水的提醒」：換對象，丟掉舊的待確認重新匹配。
+            if re.search(r'取消|刪除|删除',t) and len(t)>4 and not self._CANCEL_YES.match(t):
+                self._alarm_cancel_pending=None;pend=None
+        if pend and (self._CANCEL_YES.match(t) or (len(t)<=10 and re.search(r'对|對|是的|确认|確認|確定|确定|可以|取消吧',t))):
+            hit=self._alarms.cancel_ids(pend['ids'])
+            self._alarm_cancel_pending=None
+            if not hit:return '咦，这个提醒已经不在了。'
+            self._alarm_log('cancel',labels=[a['label'] for a in hit],reason='voice_confirm')
+            return '好，已经取消%s。'%'、'.join('「%s」'%a['label'] for a in hit[:3])
+        if pend:
+            # 沒聽懂就把複述再說一遍，別偷偷取消。
+            labels=[a['label'] for a in self._alarms.pending() if a['id'] in pend['ids']]
+            if labels:
+                return '要取消%s吗？你说“对”我就取消，说“不要”就留着。'%('、'.join('「%s」'%x for x in labels[:3]))
+            self._alarm_cancel_pending=None
+        # 1) 取消：先複述要取消哪一個，等用戶確認後才真的刪。
+        if self._CANCEL_SUBJECT.search(t) and not self._NOT_ALARM.search(t):
+            items=self._alarms.match(raw)
+            if not items:return '现在没有这个提醒哦。'
+            if len(items)>1 and not re.search(r'全部|所有|都|全删|全刪|每個|每个',t):
+                first=items[0]
+                return '你有%d个提醒，最近的是%s「%s」。要取消哪一个？'%(
+                    len(items),alarm_clock.describe_time(datetime.fromtimestamp(first['at'])),first['label'])
+            self._alarm_cancel_pending={'ids':[a['id'] for a in items],'at':time.monotonic()}
+            if len(items)==1:
+                a=items[0]
+                return '你是要取消「%s」这个提醒吗？说“对”我就取消。'%a['label']
+            return '要把这%d个提醒都取消吗？说“对”我就都取消。'%len(items)
+        # 純否定（「不要」「算了」）：安撫一句就留著，別丟給 LLM 亂答。
+        if len(t)<=6 and self._CANCEL_NO.match(t) and self._alarms.pending() and not self._CANCEL_SUBJECT.search(t):
+            return '好，那就不取消，留着。'
+        if re.search(r'(有什么|有哪些|有几个|查看|查一下|還有|还有)\s*(闹钟|鬧鐘|提醒)|(闹钟|鬧鐘|提醒)(列表|清單|清单)',raw):
+            items=self._alarms.pending()
+            if not items:return '现在还没有提醒哦。'
+            first=items[0]
+            return '你有%d个提醒，最近的是%s提醒你「%s」。'%(len(items),alarm_clock.describe_time(datetime.fromtimestamp(first['at'])),first['label'])
+        req=alarm_clock.parse_request(raw,cfg=self.cfg)
+        if req:
+            item=self._alarms.add(req['at'],req['label'],source='voice')
+            self._alarm_log('create',label=item['label'],at=req['at_text'],spoken=raw)
+            # 複述一遍確認，避免時間或事項聽錯；有誤可直接說「取消提醒」。
+            return '好，我记好了：%s，提醒你「%s」。要取消就说「取消提醒」。'%(
+                alarm_clock.describe_time(datetime.fromtimestamp(req['at'])),req['label'])
+        return None
+
+    def _alarm_request_phrase(self,label,attempt):
+        """背景產生本次提醒措辭（LLM 隨機），完成後由 _tick_alarms 播放。"""
+        self._alarm_phrase_busy=True
+        cfg=self.cfg;last=self._alarm_last_phrase;q=self._alarm_phrase_q
+        try:
+            import local_ai
+            model=local_ai.model_name(cfg)
+        except Exception:
+            model='qwen2.5:0.5b'
+        def job():
+            import alarm_clock as ac
+            try:text=ac.phrase(label,attempt,cfg,model=model,last=last)
+            except Exception:text=ac.fallback_phrase(label,attempt,last)
+            q.put(text)
+        threading.Thread(target=job,daemon=True,name='axi-alarm-phrase').start()
+
+    def _alarm_voice_close(self,text):
+        """響鈴期間只認關閉短語，命中就收牌，不開新對話。"""
+        t=re.sub(r'[^0-9a-zA-Z\u4e00-\u9fff]+','',str(text or '')).lower()
+        if not t or len(t)>14:return False
+        # 「關閉電腦/網頁」是指令不是關鬧鐘，交給正常對話處理。
+        if re.search(r'电脑|電腦|程序|程式|窗口|視窗|浏览器|瀏覽器|网页|網頁|游戏|遊戲',t):return False
+        return bool(re.search(r'关闭|關閉|关掉|關掉|关一下|關一下|关了|關了|取消|停止|停下|停掉|安静|安靜|闭嘴|閉嘴|别吵|別吵|知道了|知道啦|好了|好喔|收到|不用了|不需要|退下|再见|再見|阿西',t))
+
+    def _alarm_listen_once(self):
+        """播報間隙開一個短監聽窗口，讓用戶能直接喊「關閉」。"""
+        if self._alarm_listen_busy or not self._alarms.ringing:return
+        if self._voice_session is not None or getattr(self,'_ai_open',False):return
+        self._alarm_listen_busy=True
+        stop=threading.Event();self._alarm_listen_stop=stop
+        cfg=self.cfg
+        wait=max(2.,min(8.,float(cfg.get('alarm_clock',{}).get('listen_seconds',5.))))
+        thr=float(cfg.get('local_ai',{}).get('threshold',.004))
+        def job():
+            try:
+                import local_ai
+                audio,rate=local_ai.capture(stop,wait=wait,max_phrase=5.,threshold=thr)
+                if audio is None or stop.is_set():return
+                text=local_ai.transcribe(audio,rate,language='zh')
+                if self._alarm_voice_close(text):
+                    self._alarm_close_hit=True
+                    self._alarm_log('voice_close',heard=text)
+            except Exception as e:self._alarm_log('listen_err',err=type(e).__name__+':'+str(e)[:80])
+            finally:self._alarm_listen_busy=False
+        threading.Thread(target=job,daemon=True,name='axi-alarm-listen').start()
+
+    def _alarm_close_ack(self):
+        """語音關掉後回一句，讓用戶知道聽到了。"""
+        if not self.cfg.get('alarm_clock',{}).get('ack_voice',True):return
+        QTimer.singleShot(300,lambda:self._alarm_play('好，關掉囉。'))
+
+    def _alarm_play(self,text):
+        if self._voice_session is not None or getattr(self,'_ai_open',False):return False
+        # 播報要獨佔麥克風：先關掉關閉詞監聽窗口，避免錄進自己的聲音。
+        if self._alarm_listen_stop is not None:self._alarm_listen_stop.set()
+        # 麥克風要在播報前確實釋放；timeout=0 時執行緒通常還沒退出，會一直判定失敗。
+        if not self._local_wake.pause(timeout=1.5):
+            self._alarm_log('play_wait_mic',text=text);return False
+        import local_ai
+        self._alarm_phrase_busy=False
+        self._alarm_last_phrase=text
+        self._alarm_voice=True
+        self._alarm_log('play',text=text)
+        self._voice_caption_cancelled=False
+        self._sentence_playback.reset();self._playback.reset()
+        self._alarm_notice(text,5.)
+        def runner(key,persona,voice,seconds,stop,events):local_ai.speak(text,stop,events)
+        self._voice_session=VoiceSession(runner,None,local_ai.PERSONA,None,max(8,min(30,len(text))))
+        return True
+
+    def _alarm_keep_sign(self):
+        label=self._alarms.ringing_label
+        if not label or self._sign_texture is None:return False
+        event=getattr(self,'_task_event',None) or {}
+        if self._task_active and self._task_paths and not event.get('alarm'):return False  # 不搶真實任務牌
+        mono=time.monotonic()
+        if self._sign_cycle.start is None:
+            if not self._sign_cycle.trigger(mono,persistent=True):return False
+            self._task_frames={}
+        # 牌面三行：第一行事项（自适应字号），下面两行小字操作提示。
+        text='⏰ %s'%label
+        sub='用鼠標點我一下\n或叫「阿西阿西」關掉'
+        if text!=getattr(self,'_task_text',None) or sub!=getattr(self,'_task_sub',None) or getattr(self,'_task_head',None):self._task_frames={}
+        self._task_active=True;self._task_paths=[];self._task_event={'alarm':True,'label':label}
+        self._task_text=text;self._task_head=None;self._task_sub=sub;self._task_pixmap=None;self._task_index=-1;self._task_hold_at=None
+        if self.sign_state=='hidden':self.sign_state='rise';self.sign_t=0.
+        self.update()
+        return True
+
+    def _tick_alarms(self,now):
+        if not self._alarm_enabled():return
+        # 響鈴時喊「關閉」被短監聽窗口捕獲：收牌並回一句。
+        if self._alarm_close_hit:
+            self._alarm_close_hit=False
+            if self._alarms.ringing:
+                if self._dismiss_alarm('voice'):
+                    self._alarm_close_ack()
+                    return
+        if self._alarm_voice and self._voice_session is None:self._alarm_voice=False
+        try:
+            text=self._alarm_phrase_q.get_nowait()
+            self._alarm_phrase_busy=False;self._alarm_pending_text=text
+        except queue.Empty:text=None
+        if self._alarm_pending_text and self._voice_session is None and not getattr(self,'_ai_open',False):
+            if self._alarm_play(self._alarm_pending_text):self._alarm_pending_text=''
+        if self._alarms.ringing:self._alarm_keep_sign()
+        # 響鈴期間：播報結束後的間隙開麥，聽「關閉／停／知道了」。
+        if self._alarms.ringing and self._voice_session is None and not self._alarm_phrase_busy \
+                and not self._alarm_pending_text and not getattr(self,'_ai_open',False) and self.drag_pos is None:
+            if now>=self._alarm_listen_at:self._alarm_listen_at=now+1.2;self._alarm_listen_once()
+        # 對話中先讓對方說完；但到點超過 20 秒就讓鬧鐘優先，避免被長對話一直往後拖。
+        if self._voice_session is not None and not self._alarm_voice:
+            due=self._alarms._due(now)
+            if due and now-float(due['at'])>20.:
+                self._alarm_log('preempt',label=due['label'])
+                try:self._voice_session.cancel()
+                except Exception:pass
+                self._voice_session=None
+                self._local_wake_retry_at=time.monotonic()+1.
+            return
+        if getattr(self,'_ai_open',False) or self._voice_session is not None or self._queued_wake or self.drag_pos is not None:return
+        act=self._alarms.tick(now)
+        if not act:return
+        self._alarm_log('ring',label=act['label'],spoken=act['spoken'],snooze=act['snooze'])
+        self._alarm_keep_sign()
+        if not self._alarm_phrase_busy:self._alarm_request_phrase(act['label'],act['spoken'])
+        if act['spoken']==1:self._alarm_notice('⏰ %s'%act['label'],6.)
+
+    def _dismiss_alarm(self,reason='click'):
+        label=self._alarms.dismiss(reason)
+        if not label:return False
+        self._alarm_log('dismiss',label=label,reason=reason)
+        if self._alarm_voice and self._voice_session is not None:self._voice_session.cancel()
+        # 收掉監聽窗口，並讓常駐喚醒監聽在下一秒恢復。
+        if self._alarm_listen_stop is not None:
+            self._alarm_listen_stop.set();self._alarm_listen_stop=None
+        self._alarm_close_hit=False;self._alarm_listen_at=0.
+        self._local_wake_retry_at=time.monotonic()+1.
+        self._alarm_voice=False;self._alarm_phrase_busy=False;self._alarm_pending_text=""
+        self._task_active=False;self._task_paths=[];self._task_event=None;self._task_frames={}
+        self._task_pixmap=None;self._task_index=-1;self._task_hold_at=None
+        if self._sign_cycle.start is not None:self._sign_cycle.release(time.monotonic())
+        self._wake_gate.reset()
+        self._alarm_notice('好，鬧鐘關掉了。',4.)
+        return True
+
+    def _alarm_list(self):
+        items=self._alarms.pending()
+        if not items:self._alarm_notice('目前沒有鬧鐘',4.);return
+        lines=['%s · %s'%(alarm_clock.describe_time(datetime.fromtimestamp(a['at'])),a['label']) for a in items[:8]]
+        self._alarm_notice('；'.join(lines),6.)
+
+    def _alarm_cancel_all(self):
+        hit=self._alarms.cancel('')
+        self._dismiss_alarm('cancel')
+        self._alarm_notice('已取消 %d 個鬧鐘'%len(hit),4.)
+
+    def _alarm_test(self):
+        import time as _t
+        self._alarms.add(_t.time()+30,'收衣服',source='test')
+        self._alarm_notice('30 秒後測試提醒：收衣服',4.)
+
     def _ack_task(self):
+        if self._alarms.ringing and (getattr(self,'_task_event',None) or {}).get('alarm'):
+            return self._dismiss_alarm('click')
         if not self._task_active or self._sign_cycle.released is not None:return False
         if getattr(self,"_task_voice",False) and self._voice_session is not None:self._voice_session.cancel()
         task_notify.acknowledge(self._task_paths)
@@ -2649,6 +2964,29 @@ class PetWindow(QWidget):
     def _agent_connect(self,first=False):
         from agent_connect import show
         show(self,first)
+
+    def _agent_autolink(self):
+        from agent_autolink import show
+        show(self)
+
+    def _autolink_silent(self):
+        """開機背景自癒：只修路徑，不彈視窗、不碰驗證狀態。失敗也靜默。"""
+        try:
+            import agent_autolink as al
+            report = al.autolink(apply=True)
+            changed = [r['name'] for r in report.values() if r.get('changed')]
+            self.cfg.setdefault('agent_autolink', {})
+            self.cfg['agent_autolink']['last_run'] = time.time()
+            self.cfg['agent_autolink']['last_report'] = {
+                k: {'status': r['status'], 'path': r['path']} for k, r in report.items()}
+            # 已設定過就萬年不再彈首次精靈；啟動自癒本身即視為已設定。
+            if self.cfg.get('agent_setup', {}).get('seen') or changed or al.healthy(report):
+                self.cfg.setdefault('agent_setup', {})['seen'] = True
+            self._save_agent_setup()
+            if changed:
+                print('AXI autolink: repaired ' + ', '.join(changed))
+        except Exception as exc:
+            print('AXI autolink skipped:', exc)
 
     def _agent_guide(self):
         from agent_guide import show
@@ -2719,9 +3057,29 @@ class PetWindow(QWidget):
         if self.music_t <= 0.0:
             return
         self.music_phase += dt * (2.0 * math.pi / max(0.4, float(cfg.get("sway_seconds", 1.7))))
-        # 点头用独立节拍（可与左右摇摆错开），频率更高一点更像跟着节奏。
+        # 固定周期只作为兜底；正常情况由下面检测到的拍点驱动点头。
         nod_period = float(cfg.get("nod_seconds", 0.9))
         self.music_nod_phase += dt * (2.0 * math.pi / max(0.3, nod_period))
+        if self.beat_tracker is None:
+            try:
+                import music_mode
+                self.beat_tracker = music_mode.BeatTracker(cfg)
+            except Exception:
+                self.beat_tracker = False
+        if self.beat_tracker:
+            mono_now = time.monotonic()
+            if self.beat_tracker.sample(mono_now):
+                self.nod_hit_at = mono_now
+                self.nod_beat_interval = self.beat_tracker.interval(nod_period)
+                if mono_now - self._beat_log_at > 5.0:
+                    self._beat_log_at = mono_now
+                    try:
+                        with open(os.path.join(BASE_DIR, "music_detect.log"), "a", encoding="utf-8") as _f:
+                            _f.write("%s beat bpm=%.0f peak=%.4f %s\n" % (
+                                time.strftime("%H:%M:%S"), self.beat_tracker.bpm,
+                                self.beat_tracker.last_peak, self.beat_tracker.reason))
+                    except Exception:
+                        pass
         if now >= self.next_music_blink:
             gap = random.uniform(*cfg.get("blink_interval", [2.2, 5.0]))
             self.next_music_blink = now + gap
@@ -3069,6 +3427,16 @@ class PetWindow(QWidget):
                 if self.tray is not None:self.tray.setToolTip(VERSION_LABEL+" · 麦克风监听中（离线）")
                 continue
             if kind not in ("single","double"):continue
+            # 鬧鐘響鈴中：叫「阿西阿西」就是關掉鬧鐘（單聲阿西容易誤觸，不關）。
+            if self._alarms.ringing and (kind=="double" or self.cfg.get("local_wake",{}).get("single_phrase",False)):
+                self._dismiss_alarm('wake:'+kind)
+                self._notice_until=0.
+                return
+            # 任務牌舉著時：叫「阿西阿西」只是把牌子收好，不進對話。
+            if (kind=="double" or self.cfg.get("local_wake",{}).get("single_phrase",False)) and getattr(self,'_task_active',False) and not (getattr(self,'_task_event',None) or {}).get('alarm'):
+                if self._ack_task():
+                    self._notice='好，收起來了。';self._notice_until=time.monotonic()+2.
+                self._wake_gate.reset();self.update();return
             # The microphone worker alone decides double wake using audio time.
             # The GUI gate is only a visible prompt / manual head-click shortcut.
             if kind=="double" or self.cfg.get("local_wake",{}).get("single_phrase",False):
@@ -3077,7 +3445,8 @@ class PetWindow(QWidget):
                 self._start_head_voice();return
             self._wake_gate.reset();self._wake_gate.click(now)
             self._notice_until=0.;self._sentence_playback.reset();self._playback.reset();self.eye_blink_until=0.;self.update()
-        if not self._queued_wake and (not local.thread or not local.thread.is_alive()) and now>=self._local_wake_retry_at:
+        # 響鈴期間麥克風交給「關閉詞」監聽窗口，常駐喚醒先不搶。
+        if not self._queued_wake and not self._alarms.ringing and (not local.thread or not local.thread.is_alive()) and now>=self._local_wake_retry_at:
             if self.tray is not None:self.tray.setToolTip(VERSION_LABEL+" · 正在启动麦克风监听…")
             local.start()
 
@@ -3142,7 +3511,7 @@ class PetWindow(QWidget):
         self._voice_language=base_language(language_locale)
         self._last_wake_greeting=greeting
         self._wake_greeting_text=greeting
-        self._voice_session=VoiceSession(partial(local_ai.live_run,model=local_ai.model_name(self.cfg),idle_seconds=self.cfg.get("local_wake",{}).get("idle_seconds",20),greeting=greeting,threshold=self.cfg.get("local_ai",{}).get("threshold",.006),lookup_settings=dict(self.cfg.get("daily_lookup",{})),language_locale=language_locale,action_callback=self._voice_action),None,local_ai.PERSONA,None,max(1,min(300,seconds)))
+        self._voice_session=VoiceSession(partial(local_ai.live_run,model=local_ai.model_name(self.cfg),idle_seconds=self.cfg.get("local_wake",{}).get("idle_seconds",20),greeting=greeting,threshold=self.cfg.get("local_ai",{}).get("threshold",.006),lookup_settings=dict(self.cfg.get("daily_lookup",{})),language_locale=language_locale,action_callback=self._voice_action,intent_callback=self._voice_intent,accept_short=self._alarm_short_ok),None,local_ai.PERSONA,None,max(1,min(300,seconds)))
 
     def _tick_head_chat(self):
         self._wake_gate.pending(time.monotonic())
@@ -3377,6 +3746,7 @@ class PetWindow(QWidget):
         action(menu,'放大（Ctrl＋滾輪向上）',partial(self._resize_display,14))
         action(menu,'縮小（Ctrl＋滾輪向下）',partial(self._resize_display,-14))
         menu.addSeparator();agent=menu.addMenu('AI Agent 任務連動')
+        action(agent,'多 Agent 永久連動（推薦）',self._agent_autolink)
         action(agent,'一鍵連動 / 修復配置',self._agent_connect)
         action(agent,'連動設定 / 自訂牌面文字',self._agent_settings)
         action(agent,'連動教學 / 複製配置',self._agent_guide)
@@ -3384,6 +3754,11 @@ class PetWindow(QWidget):
         action(agent,'通知收件診斷 / 複製紀錄',self._agent_diagnostics)
         tests=agent.addMenu('測試通知')
         for status,label in task_notify.DEFAULTS.items():action(tests,label,partial(self._simulate_task,status))
+        alarm=menu.addMenu('語音鬧鐘 / 定時提醒')
+        action(alarm,'查看鬧鐘',self._alarm_list)
+        action(alarm,'取消所有鬧鐘',self._alarm_cancel_all)
+        action(alarm,'30 秒後測試提醒（收衣服）',self._alarm_test)
+        alarm.addSeparator();alarm.addAction('說「阿西阿西…下午三點提醒我收衣服」').setEnabled(False)
         ip=menu.addMenu('角色 IP / 換班')
         for key,(name,_) in self._characters.entries.items():
             a=action(ip,name,partial(self._shift.request,key,self._characters));a.setCheckable(True);a.setChecked(key==self._shift.current)

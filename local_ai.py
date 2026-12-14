@@ -18,7 +18,48 @@ ASR_FP32_NAME='sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17'
 TTS_NAME='vits-melo-tts-zh_en'
 MODELS=('qwen2.5:0.5b','qwen2.5:1.5b')
 PERSONA=(BASE/'axi_persona.txt').read_text(encoding='utf-8').strip()
-CHAT_PROMPT='你的名字是阿蜥（阿西、阿C是同音称呼，不是其他名字），一只活泼可爱的绿蜥蜴桌宠，喜欢美食、旅行和陪伴用户。直接回答用户刚才的话，不要自说自话、编造事实或重复问题。你可以通过程序的联网检索模块查资料；没有检索结果时不要声称已经查过。听不懂就请对方再说一次。只用系统指定的会话语言回答，不得根据输入自行切换。每次只说一两句简短自然的口语，不输出角色名、括号动作、Markdown或旁白。'
+CHAT_PROMPT='用户平时可能叫你阿蜥、阿西或阿C（都是称呼你本人，不是别的角色）。你说到自己时用「我」，也可以自然地说自己的名字（例如「阿蜥来啦」），但不要每句都重复名字，也不要像旁白一样一直第三人称叙述。你是主人的活泼绿蜥蜴桌宠，喜欢美食、旅行和陪伴。直接回答用户刚才的话，不要自说自话、编造事实或重复问题。你可以通过程序的联网检索模块查资料；没有检索结果时不要声称已经查过。没听清或用户只是沉默时不要追问「你想说什么」，轻声应一下或保持安静就好。只用系统指定的会话语言回答，不得根据输入自行切换。每次只说一两句简短自然的口语，不输出角色名、括号动作、Markdown或旁白。'
+
+# 模型爱用第三人称自称（「嗖！阿蜥來啦！」），用户觉得奇怪，统一收成第一人称。
+_SELF_OPEN=re.compile(r'^\s*(?:嗖[！!，,\s]*)?(?:阿蜥|阿西)\s*(?:來啦|来啦|在此|登場|登场|報到|报到)[！!。～~，,\s]*')
+_SELF_LEAD=re.compile(r'^\s*(?:嗖[！!，,\s]*)?(?:阿蜥|阿西|阿C)\s*[：:]\s*')
+_SELF_SUBJECT=re.compile(r'(?:阿蜥|阿西|本蜥)(?=(?:會|会|能|可以|就|來|来|幫|帮|覺得|觉得|認為|认为|最|也|先|現在|现在|已|一定|剛|刚|正|想|要|在|這|这))')
+_SELF_TAIL=re.compile(r'[，,、；;]\s*(?:就)?(?:是)?(?:阿蜥|阿西|本蜥|小蜥蜴)\s*[！!。～~]?\s*$')
+_SELF_CALLME=re.compile(r'叫我(?:阿蜥|阿西|本蜥)(?:就行|就可以了|都可以|都行)?')
+
+def strip_self_name(text):
+    """第三人称自称（阿蜥/阿西）已允许，不再改写；只挡掉「说完只有名字」这类空回复。"""
+    t=str(text or '').strip()
+    if not t:return t
+    if re.fullmatch(r'(?:阿蜥|阿西|阿C|本蜥)\s*[！!。～~]*',t):return ''
+    return t
+
+# ASR 在噪声/静音上常见的幻觉词（SenseVoice 尤其爱吐这几句），不能当成用户说话。
+_HALLUCINATION=re.compile(r'^(?:谢谢(?:观看|收看|大家)|感谢(?:观看|收看)|請?不吝|请?不吝|字幕(?:由|提供|组)?|明镜|點點欄目|点点栏目|小玲|中文字幕|字幕|訂閱|订阅|點贊|点赞|轉發|转发|打赏|打賞|amara|youtube|subtitle|thank(?:s|you)?forwatching)',re.I)
+# 模型把「没内容」答成反问，这类回声不能播出来，直接回待机。
+_IDLE_CHATTER=re.compile(r'不能(?:继续|繼續)(?:这个|這個)?对话|請告訴我你(?:想|要)|请告诉我你(?:想|要)|你想(?:说|說|聊)(?:些|点|點)?(?:什么|什麼)|(?:再|重新)(?:说|說|问|問)一次|what would you like to (?:say|talk about)|cannot continue (?:this|the) conversation|say that again',re.I)
+
+def _idle_cfg():
+    """待机策略：连续几次没内容就退出聆听，不反复追问。"""
+    try:
+        c=json.loads((BASE/'config.json').read_text(encoding='utf-8')).get('local_ai',{})
+    except Exception:
+        c={}
+    try:misses=int(c.get('idle_exit_misses',2))
+    except Exception:misses=2
+    return max(1,min(5,misses)),bool(c.get('idle_say_bye',False))
+
+def meaningful_text(text):
+    """是否存在实质内容：过滤空串、单字、叠字和 ASR 幻觉短语。"""
+    t=re.sub(r'[^0-9a-zA-Z\u4e00-\u9fff]+','',str(text or ''))
+    if len(t)<2:return False
+    if _HALLUCINATION.match(t):return False
+    if len(set(t))<=1:return False
+    return bool(re.search(r'[\u4e00-\u9fffa-zA-Z]',t))
+
+def idle_chatter(reply):
+    """模型在空输入上生成的追问式回声。"""
+    return bool(_IDLE_CHATTER.search(str(reply or '')))
 
 class LocalError(RuntimeError): pass
 
@@ -45,7 +86,7 @@ def chat(history,text,model=MODELS[0],lookup_settings=None,*,language="zh",langu
     quick=daily_reply(text,history,lookup_settings,language=language,locale=language_locale)
     if quick is None and language=="zh":quick=reply_for(text)
     if quick and valid_reply(quick,language):
-        quick=localize(quick,language,language_locale)
+        quick=strip_self_name(localize(quick,language,language_locale)) or quick
         history.extend([{'role':'user','content':text[:500]},{'role':'assistant','content':quick}]);del history[:-6]
         return quick
     instruction='只用中文回答。不要使用日文假名、韩文或整句英文。' if language=='zh' else 'Respond only in natural English. Never switch languages yourself.'
@@ -64,6 +105,7 @@ def chat(history,text,model=MODELS[0],lookup_settings=None,*,language="zh",langu
         # Fail closed: never synthesize an unexpected language.
         reply='抱歉，我刚才没说清楚，你再问一次好吗？' if language=='zh' else 'Sorry, could you ask me that again?'
     reply=localize(reply,language,language_locale)
+    reply=strip_self_name(reply) or ('我是你的桌面小伙伴呀。' if language=='zh' else 'I am your desktop buddy.')
     history.extend([{'role':'user','content':text[:500]},{'role':'assistant','content':reply}]); del history[:-6]
     return reply
 
@@ -238,13 +280,15 @@ def speak(text,stop,events):
             rate=int(audio.sample_rate);samples=brighten(audio.samples,rate)
         _play_segment(segment,samples,rate,stop,events)
 
-def live_run(key,persona,voice,seconds,stop,events,*,model=MODELS[0],idle_seconds=20,greeting='我在呀！',threshold=.006,lookup_settings=None,language_locale='zh_CN',action_callback=None):
+def live_run(key,persona,voice,seconds,stop,events,*,model=MODELS[0],idle_seconds=20,greeting='我在呀！',threshold=.006,lookup_settings=None,language_locale='zh_CN',action_callback=None,intent_callback=None,accept_short=None):
     def emit(k,v):events.put((k,v))
     history=[]
     lookup_settings=dict(lookup_settings or {})
     lookup_settings["sources_callback"]=lambda hits:emit("web_sources",hits)
     lookup_settings["sources_clear"]=lambda:emit("web_clear",None)
     policy=LanguageSession(language_locale)
+    idle_misses,idle_bye=_idle_cfg()
+    misses=0
     try:
         emit('status','正在准备本地 AI…')
         emit('status','正在加载本地语音合成模型…');synthesizer()
@@ -255,7 +299,10 @@ def live_run(key,persona,voice,seconds,stop,events,*,model=MODELS[0],idle_second
         while not stop.is_set() and time.monotonic()<deadline:
             emit('status','正在聆听…')
             audio,rate=capture(stop,wait=min(idle_seconds,max(.1,deadline-time.monotonic())),threshold=threshold)
-            if audio is None or stop.is_set():break
+            if stop.is_set():break
+            # 这一轮没人说话：静默待机，不追问。
+            if audio is None:
+                emit('status','我先待機，需要時叫我。');break
             emit('status','正在识别…')
             # Auto mode is evidence only. Weak/missing language hints are decoded
             # again with the active language; never let a hint choose reply/TTS.
@@ -265,8 +312,18 @@ def live_run(key,persona,voice,seconds,stop,events,*,model=MODELS[0],idle_second
                 text=transcribe(audio,rate,language=policy.active);detected=policy.active
             elif detected not in ('zh','en','ja','ko','yue'):
                 text=transcribe(audio,rate,language=policy.active);detected=policy.active
-            if not text:
-                emit('status','没听清，请再说一次…');continue
+            # 響鈴/取消確認等場景允許「對」「不」這類單字短答（正常對話仍舊過濾）。
+            short_ok=False
+            if text and accept_short is not None:
+                try:short_ok=bool(accept_short(text))
+                except Exception:short_ok=False
+            if not text or (not meaningful_text(text) and not short_ok):
+                # 噪声/语气词/ASR 幻觉：不当成用户说话，也不追问。
+                misses+=1
+                if misses>=idle_misses:
+                    emit('status','我先待機，需要時叫我。');break
+                emit('status','正在聆听…');continue
+            misses=0
             if stop.is_set():break
             # 退下类指令：通知界面隐藏到后台并关闭监听，然后结束本轮对话。
             _bare=text.strip('。！!，, . ，！!~～').lower()
@@ -274,6 +331,14 @@ def live_run(key,persona,voice,seconds,stop,events,*,model=MODELS[0],idle_second
                 emit('dismiss',text)
                 break
             emit('reply_clear',None);emit('line',('你',text))
+            # 闹钟等确定性意图先于 LLM：命中就直接用一句口语确认并结束本轮。
+            if intent_callback is not None:
+                try:intent_reply=intent_callback(text)
+                except Exception:intent_reply=None
+                if intent_reply:
+                    if stop.is_set():break
+                    emit('reply_clear',None);emit('line',('我',intent_reply))
+                    speak(intent_reply,stop,events);continue
             # 本机操作（打开网页/程序）先于 AI 回答执行，避免答非所问。
             if action_callback is not None:
                 try:action_result=action_callback(text)
@@ -292,6 +357,10 @@ def live_run(key,persona,voice,seconds,stop,events,*,model=MODELS[0],idle_second
                     reply=policy.phrase('这个我还不太懂呀，换个话题陪我玩吧！','I am not sure about that. Can we talk about something else?')
             emit('language', (policy.active,policy.pending))
             if stop.is_set():break
+            # 模型在空内容上爱反问「你想说什么」：不播，直接回待机。
+            if idle_chatter(reply):
+                if idle_bye:speak('嗯，我先待著，需要時叫我。',stop,events)
+                emit('status','我先待機，需要時叫我。');break
             emit('status','正在回答…');speak(reply,stop,events)
     except LocalError as e:emit('error',str(e))
     except Exception as e:

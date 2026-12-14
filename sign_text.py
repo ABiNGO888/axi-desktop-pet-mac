@@ -87,9 +87,17 @@ def horizontal_scale(line,width,measure):
 
 
 def fit(text,width,height,metrics,min_size=14,max_size=78):
-    for size in range(max_size,min_size-1,-1):
-        measure,line_height=metrics(size);lines=wrap(text,width,measure)
-        if len(lines)*line_height<=height and all(measure(x)<=width for x in lines):return size,lines,line_height
+    """Largest size that fits, preferring wraps that do not leave a widow."""
+    def search(strict):
+        for size in range(max_size,min_size-1,-1):
+            measure,line_height=metrics(size);lines=wrap(text,width,measure)
+            if len(lines)*line_height<=height and all(measure(x)<=width for x in lines):
+                # 「牌面改成四／行」这种只剩一两个字的尾巴很丑，先试不带孤行的字号。
+                if strict and len(lines)>1 and measure(lines[-1])<width*0.22:continue
+                return size,lines,line_height
+        return None
+    got=search(True) or search(False)
+    if got:return got
     measure,line_height=metrics(min_size);lines=wrap(text,width,measure);n=max(1,int(height//line_height))
     if len(lines)>n:
         lines=lines[:n]
@@ -100,7 +108,16 @@ def fit(text,width,height,metrics,min_size=14,max_size=78):
     return min_size,lines,line_height
 
 
-def render(base,manifest,index,text):
+def render(base,manifest,index,text,sub=None,head=None):
+    """Draw the board text.
+
+    text: headline (the reminder / task itself), auto-fitted to the board.
+    head: optional small print ABOVE the headline, one line per '\\n'
+          (task sign uses it for 「Agent 名」+「任務已完成！」).
+    sub : optional small print BELOW the headline, one line per '\\n'.
+          Small lines are horizontally squeezed to the safe width instead of
+          wrapping, so the block always keeps exactly the lines it was given.
+    """
     from PySide6.QtCore import QRectF,Qt,QPointF
     from PySide6.QtGui import QPainter,QFont,QFontMetricsF,QColor
     im=base.copy();face,safe,radius=rectangles(manifest,index);p=QPainter(im)
@@ -114,12 +131,45 @@ def render(base,manifest,index,text):
             f=QFont();f.setBold(True);f.setPixelSize(size);return f
         def metrics(size):
             fm=QFontMetricsF(font(size));return fm.horizontalAdvance,fm.height()+2
-        size,lines,lh=fit(text,w-6,h-6,metrics);p.setFont(font(size));fm=QFontMetricsF(font(size));top=y+(h-len(lines)*lh)/2
+        inner_w=w-6
+        head_lines=[s.strip() for s in str(head).split('\n') if s.strip()] if head else []
+        sub_lines=[s.strip() for s in str(sub).split('\n') if s.strip()] if sub else []
+        if head_lines or sub_lines:
+            # Headline keeps the middle band; small print sits above and below.
+            size,lines,lh=fit(text,inner_w,(h-6)*0.52,metrics,min_size=14,max_size=108)
+            ssize=max(15,min(40,int(round(size*0.42))))
+            sfm=QFontMetricsF(font(ssize));slh=sfm.height()+2
+            gap=max(10.,h*0.055)
+            total=len(lines)*lh+(len(head_lines)*slh+gap if head_lines else 0)+(len(sub_lines)*slh+gap if sub_lines else 0)
+            top=y+max(0.,(h-total)/2.)
+        else:
+            size,lines,lh=fit(text,inner_w,h-6,metrics);top=y+(h-len(lines)*lh)/2
+        head_h=0.
+        if head_lines:
+            p.setFont(font(ssize));p.setPen(QColor('#4f6247'))
+            for j,line in enumerate(head_lines):
+                line_width=max(1.0,sfm.horizontalAdvance(line));sx=horizontal_scale(line,inner_w,sfm.horizontalAdvance)
+                baseline=top+j*slh+(slh-sfm.height())/2+sfm.ascent()
+                p.save();p.translate(x+w/2,0);p.scale(sx,1)
+                p.drawText(QPointF(-line_width/2,baseline),line)
+                p.restore()
+            head_h=len(head_lines)*slh+gap
+        p.setFont(font(size));fm=QFontMetricsF(font(size));p.setPen(QColor('#293a24'))
+        body_top=top+head_h
         for j,line in enumerate(lines):
-            line_width=max(1.0,fm.horizontalAdvance(line));sx=horizontal_scale(line,w-6,fm.horizontalAdvance)
-            baseline=top+j*lh+(lh-fm.height())/2+fm.ascent()
+            line_width=max(1.0,fm.horizontalAdvance(line));sx=horizontal_scale(line,inner_w,fm.horizontalAdvance)
+            baseline=body_top+j*lh+(lh-fm.height())/2+fm.ascent()
             p.save();p.translate(x+w/2,0);p.scale(sx,1)
             p.drawText(QPointF(-line_width/2,baseline),line)
             p.restore()
+        if sub_lines:
+            p.setFont(font(ssize));p.setPen(QColor('#41503a'))
+            sub_top=body_top+len(lines)*lh+gap
+            for j,line in enumerate(sub_lines):
+                line_width=max(1.0,sfm.horizontalAdvance(line));sx=horizontal_scale(line,inner_w,sfm.horizontalAdvance)
+                baseline=sub_top+j*slh+(slh-sfm.height())/2+sfm.ascent()
+                p.save();p.translate(x+w/2,0);p.scale(sx,1)
+                p.drawText(QPointF(-line_width/2,baseline),line)
+                p.restore()
     finally:p.end()
     return im
