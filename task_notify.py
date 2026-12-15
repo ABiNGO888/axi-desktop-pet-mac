@@ -185,26 +185,19 @@ def board_text(event,settings):
     return body
 
 def board_parts(event,settings):
-    """四行任务牌：Agent 名 / 狀態 / 事項 / 補充。
+    """两行任务牌：软件名 / 完成的事（都放大，字号自适应）。
 
-    返回 {'head','title','sub'}：head 画在事项上方的小字（Agent + 状态），
-    title 是牌子正中的大字（完成的事情），sub 是下方一行补充。
+    只要知道「哪个软件完成了什么工作」：状态标签和 text 详情一律不画。
+    返回 {'head','title','sub'}，sub 恒空（闹钟牌另走 board_text）。
     """
     if event.get('verify_agent') in AGENT_NAMES:
         return {'head':'','title':board_text(event,settings),'sub':''}
-    status=event.get('status','completed')
-    label=clean(settings.get('labels',{}).get(status,DEFAULTS.get(status,'任務通知')),120) or DEFAULTS.get(status,'任務通知')
     title=clean(event.get('title',''),160).replace('\n',' ').strip()
     custom=clean(event.get('text',''),120).replace('\n',' ').strip()
     source=clean(event.get('source') or 'Agent',48).replace('\n',' ').strip() or 'Agent'
-    head=source+'\n'+_short(label,36)
     if not title:
-        return {'head':head,'title':_short(custom,82) or label,'sub':''}
-    title=_short(title,76)
-    if custom and title in _short(custom,82):
-        return {'head':head,'title':title,'sub':_short(custom,82)}
-    sub=_short(custom,82) if custom and custom not in (label,title) else ''
-    return {'head':head,'title':title,'sub':sub}
+        title=_short(custom,82) or clean(settings.get('labels',{}).get(event.get('status','completed'),DEFAULTS.get(event.get('status','completed'),'任務通知')),120)
+    return {'head':_short(source,36),'title':_short(title,76),'sub':''}
 
 def speech_text(event,settings,language='zh'):
     if event.get('verify_agent') in AGENT_NAMES:

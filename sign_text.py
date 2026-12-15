@@ -134,10 +134,24 @@ def render(base,manifest,index,text,sub=None,head=None):
         inner_w=w-6
         head_lines=[s.strip() for s in str(head).split('\n') if s.strip()] if head else []
         sub_lines=[s.strip() for s in str(sub).split('\n') if s.strip()] if sub else []
-        if head_lines or sub_lines:
-            # Headline keeps the middle band; small print sits above and below.
+        head_font=0
+        if head_lines and not sub_lines:
+            # 任务牌：软件名 + 完成的事，两行都用大字，整体居中。
+            gap=max(12.,h*0.07);avail=h-6-gap;cap=72
+            for _ in range(3):
+                hs,hwrapped,hlh=fit('\n'.join(head_lines),inner_w,avail*0.34,metrics,min_size=16,max_size=cap)
+                hh=len(hwrapped)*hlh
+                size,lines,lh=fit(text,inner_w,avail-hh,metrics,min_size=14,max_size=108)
+                newcap=max(18,int(size*1.25))
+                if hs<=newcap or cap<=newcap:break
+                cap=newcap
+            head_lines=hwrapped;head_font=hs;sfm=QFontMetricsF(font(hs));slh=hlh
+            total=hh+gap+len(lines)*lh
+            top=y+max(0.,(h-total)/2.)
+        elif head_lines or sub_lines:
+            # 闹钟牌：事项大字 + 下方小提示。
             size,lines,lh=fit(text,inner_w,(h-6)*0.52,metrics,min_size=14,max_size=108)
-            ssize=max(15,min(40,int(round(size*0.42))))
+            ssize=max(15,min(40,int(round(size*0.46))))
             sfm=QFontMetricsF(font(ssize));slh=sfm.height()+2
             gap=max(10.,h*0.055)
             total=len(lines)*lh+(len(head_lines)*slh+gap if head_lines else 0)+(len(sub_lines)*slh+gap if sub_lines else 0)
@@ -146,7 +160,7 @@ def render(base,manifest,index,text,sub=None,head=None):
             size,lines,lh=fit(text,inner_w,h-6,metrics);top=y+(h-len(lines)*lh)/2
         head_h=0.
         if head_lines:
-            p.setFont(font(ssize));p.setPen(QColor('#4f6247'))
+            p.setFont(font(head_font or ssize));p.setPen(QColor('#33462d' if head_font else '#4f6247'))
             for j,line in enumerate(head_lines):
                 line_width=max(1.0,sfm.horizontalAdvance(line));sx=horizontal_scale(line,inner_w,sfm.horizontalAdvance)
                 baseline=top+j*slh+(slh-sfm.height())/2+sfm.ascent()
